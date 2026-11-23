@@ -27,4 +27,4 @@ Reading this as: Interactive 3D editorial scrollytelling showcase for curious en
   - Desktop telemetry collapses cleanly in the bottom-right corner; mobile and tablet use a safe-area-aware bottom RF instrument bar with reserved footer bottom padding so content is never covered.
   - Procedural Web Audio cues start muted (`Sound: Off`) and only synthesize PTT clicks, squelch tails, and carrier monitor tones after explicit user opt-in.
 - **Iconography & Wordmark**:
-  - Typographic wordmark `"Over the Air"` avoids an assumed logo mark; `favicon.svg` uses a vertical dipole motif with bilateral amber/sky arcs; all inline UI icons carry `aria-hidden="true"`.
+  - Typographic wordmark `"Over the Air"` avoids an assumed logo mark; browser tab icons reuse the shared `andresptr.site` brand favicon set (`favicon.ico`, `favicon-32.png`, `favicon.png`, `apple-icon.png`); all inline UI icons carry `aria-hidden="true"`.
