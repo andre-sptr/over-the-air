@@ -31,6 +31,7 @@ export function CameraRig({
     new THREE.Vector3(...STORY_CHAPTERS[0].cameraTarget),
   );
   const initialized = useRef(false);
+  const elapsedRef = useRef(0);
 
   const { posCurve, targetCurve } = useMemo(() => {
     const posPoints = STORY_CHAPTERS.map(
@@ -40,12 +41,12 @@ export function CameraRig({
       (chapter) => new THREE.Vector3(...chapter.cameraTarget),
     );
     return {
-      posCurve: new THREE.CatmullRomCurve3(posPoints, false, 'centripetal', 0.45),
+      posCurve: new THREE.CatmullRomCurve3(posPoints, false, 'centripetal', 0.35),
       targetCurve: new THREE.CatmullRomCurve3(
         targetPoints,
         false,
         'centripetal',
-        0.45,
+        0.35,
       ),
     };
   }, []);
@@ -84,7 +85,13 @@ export function CameraRig({
     targetCurve.getPoint(progress, desiredTarget.current);
 
     if (!prefersReducedMotion && !isPaused) {
-      const pointerAlpha = 1 - Math.exp(-delta * 4.5);
+      elapsedRef.current += delta;
+      const elapsed = elapsedRef.current;
+
+      desiredPos.current.y += Math.sin(elapsed * 0.4) * 0.015;
+      desiredPos.current.x += Math.cos(elapsed * 0.28) * 0.01;
+
+      const pointerAlpha = 1 - Math.exp(-delta * 3.0);
       smoothedPointer.current.x = THREE.MathUtils.lerp(
         smoothedPointer.current.x,
         pointerRef.current.x,
@@ -96,8 +103,8 @@ export function CameraRig({
         pointerAlpha,
       );
 
-      desiredPos.current.x += smoothedPointer.current.x * 0.24;
-      desiredPos.current.y -= smoothedPointer.current.y * 0.14;
+      desiredPos.current.x += smoothedPointer.current.x * 0.18;
+      desiredPos.current.y -= smoothedPointer.current.y * 0.10;
     }
 
     if (!initialized.current || prefersReducedMotion) {
@@ -105,9 +112,10 @@ export function CameraRig({
       currentTarget.current.copy(desiredTarget.current);
       initialized.current = true;
     } else {
-      const alpha = 1 - Math.exp(-delta * 5.6);
-      camera.position.lerp(desiredPos.current, alpha);
-      currentTarget.current.lerp(desiredTarget.current, alpha);
+      const posAlpha = 1 - Math.exp(-delta * 3.2);
+      const targetAlpha = 1 - Math.exp(-delta * 2.8);
+      camera.position.lerp(desiredPos.current, posAlpha);
+      currentTarget.current.lerp(desiredTarget.current, targetAlpha);
     }
 
     camera.lookAt(currentTarget.current);

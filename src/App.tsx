@@ -7,6 +7,7 @@ import { TelemetryStrip } from './components/TelemetryStrip';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { useScrollStory } from './hooks/useScrollStory';
+import { useTheme } from './hooks/useTheme';
 import { RfAudioEngine } from './lib/rfAudio';
 import {
   BANDS_BY_ID,
@@ -19,6 +20,7 @@ import { RadioStageCanvas } from './scene/RadioStageCanvas';
 
 export function App() {
   const prefersReducedMotion = usePrefersReducedMotion();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [selectedBandId, setSelectedBandId] = useState<BandId>('vhf');
   const [txPowerWatts, setTxPowerWatts] = useState<TxPowerWatts>(
     DEFAULT_LINK_PARAMS.txPowerWatts,
@@ -132,6 +134,7 @@ export function App() {
     onToggleTransmit: handleToggleTransmit,
     onToggleAudio: handleToggleAudio,
     onTogglePause: handleTogglePause,
+    onToggleTheme: toggleTheme,
   });
 
   return (
@@ -146,6 +149,7 @@ export function App() {
         scrollStateRef={scrollStateRef}
         activeChapter={activeStoryChapter}
         activeChapterIndex={activeChapter}
+        resolvedTheme={resolvedTheme}
         band={activeBand}
         linkBudget={linkBudget}
         distanceKm={distanceKm}
@@ -160,10 +164,12 @@ export function App() {
       <SiteHeader
         chapters={STORY_CHAPTERS}
         activeChapterIndex={activeChapter}
+        resolvedTheme={resolvedTheme}
         isPaused={isScenePaused}
         audioEnabled={audioEnabled}
         inspectMode={inspectMode}
         prefersReducedMotion={prefersReducedMotion}
+        onToggleTheme={toggleTheme}
         onTogglePause={handleTogglePause}
         onToggleAudio={handleToggleAudio}
         onToggleInspect={handleToggleInspect}
@@ -192,12 +198,14 @@ export function App() {
             chapter={chapter}
             chapterIndex={index}
             isActive={index === activeChapter}
+            resolvedTheme={resolvedTheme}
             activeBand={activeBand}
             linkBudget={linkBudget}
             distanceKm={distanceKm}
             ridgeOffsetMeters={ridgeOffsetMeters}
             txPowerWatts={txPowerWatts}
             isTransmitting={isTransmitting}
+            prefersReducedMotion={prefersReducedMotion}
             onToggleTransmit={handleToggleTransmit}
             onSelectBand={handleSelectBand}
             onChangeDistance={setDistanceKm}
@@ -240,11 +248,11 @@ export function App() {
               LinkSight RF Planner
             </a>
             <a
-              href="https://andresptr.site/"
+              href="https://antenna.andresptr.site/"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Portfolio
+              Antenna 3D
             </a>
           </div>
         </div>

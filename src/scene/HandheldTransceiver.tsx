@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -7,10 +7,12 @@ import {
   type RfBandConfig,
   type TxPowerWatts,
 } from '../lib/rfPhysics';
+import type { SceneThemePalette } from '../lib/theme';
 
 interface HandheldTransceiverProps {
   position: [number, number, number];
   role: 'tx' | 'rx';
+  palette: SceneThemePalette;
   band: RfBandConfig;
   active: boolean;
   squelchOpen: boolean;
@@ -21,9 +23,12 @@ interface HandheldTransceiverProps {
   prefersReducedMotion: boolean;
 }
 
+const KNOB_FLUTES = [0, 1, 2, 3, 4, 5, 6, 7];
+
 export function HandheldTransceiver({
   position,
   role,
+  palette,
   band,
   active,
   squelchOpen,
@@ -33,7 +38,10 @@ export function HandheldTransceiver({
   isPaused,
   prefersReducedMotion,
 }: HandheldTransceiverProps) {
-  const accentColor = role === 'tx' ? '#F2A649' : '#67BFE0';
+  const accentColor = role === 'tx' ? palette.txAccent : palette.rxAccent;
+  const lcdAccentColor =
+    role === 'tx' ? palette.lcdTxAccent : palette.lcdRxAccent;
+
   const pttMeshRef = useRef<THREE.Mesh>(null);
   const whipMeshRef = useRef<THREE.Mesh>(null);
   const tipMeshRef = useRef<THREE.Mesh>(null);
@@ -43,13 +51,15 @@ export function HandheldTransceiver({
   const lcdTextureRef = useRef<THREE.CanvasTexture | null>(null);
 
   const currentScaleRef = useRef(band.whipScale);
-  const currentPttRef = useRef(role === 'tx' && active ? -0.47 : -0.502);
+  const currentPttRef = useRef(role === 'tx' && active ? -0.478 : -0.51);
   const acousticPhaseRef = useRef(0);
+
+  const whipGrooveOffsets = useMemo(() => [0.06, 0.13, 0.2], []);
 
   useEffect(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 160;
+    canvas.width = 512;
+    canvas.height = 320;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
@@ -99,52 +109,63 @@ export function HandheldTransceiver({
             : 'SQL'
           : 'STBY';
 
-    ctx.fillStyle = '#091119';
-    ctx.fillRect(0, 0, 256, 160);
+    ctx.fillStyle = palette.lcdBg;
+    ctx.fillRect(0, 0, 512, 320);
 
-    const wash = ctx.createLinearGradient(0, 0, 0, 160);
+    const wash = ctx.createLinearGradient(0, 0, 0, 320);
     if (isTxActive) {
-      wash.addColorStop(0, 'rgba(242, 166, 73, 0.22)');
-      wash.addColorStop(1, 'rgba(242, 166, 73, 0.06)');
+      wash.addColorStop(0, 'rgba(96, 165, 250, 0.22)');
+      wash.addColorStop(1, 'rgba(96, 165, 250, 0.04)');
     } else if (isReceiving) {
-      wash.addColorStop(0, 'rgba(103, 191, 224, 0.22)');
-      wash.addColorStop(1, 'rgba(103, 191, 224, 0.06)');
+      wash.addColorStop(0, 'rgba(45, 212, 191, 0.22)');
+      wash.addColorStop(1, 'rgba(45, 212, 191, 0.04)');
     } else {
-      wash.addColorStop(0, 'rgba(94, 115, 142, 0.14)');
-      wash.addColorStop(1, 'rgba(11, 15, 20, 0.04)');
+      wash.addColorStop(0, 'rgba(100, 116, 139, 0.14)');
+      wash.addColorStop(1, 'rgba(15, 23, 42, 0.04)');
     }
     ctx.fillStyle = wash;
-    ctx.fillRect(4, 4, 248, 152);
+    ctx.fillRect(8, 8, 496, 304);
 
     ctx.strokeStyle =
-      isTxActive || isReceiving ? accentColor : 'rgba(94, 115, 142, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(5, 5, 246, 150);
+      isTxActive || isReceiving ? lcdAccentColor : palette.lcdBorderIdle;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 492, 300);
 
-    ctx.fillStyle = '#B0BCCB';
-    ctx.font = '600 18px monospace';
-    ctx.fillText(`FM  ${txPowerWatts}W`, 16, 30);
+    // Header divider hairline
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(28, 78);
+    ctx.lineTo(484, 78);
+    ctx.moveTo(28, 234);
+    ctx.lineTo(484, 234);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.lcdTextMuted;
+    ctx.font = '600 32px monospace';
+    ctx.fillText(`FM  ${txPowerWatts}W`, 30, 56);
 
     ctx.fillStyle = isTxActive
-      ? '#F2A649'
+      ? palette.lcdTxAccent
       : isReceiving
-        ? '#67BFE0'
-        : '#273445';
-    ctx.fillRect(178, 13, 62, 24);
-    ctx.fillStyle = isTxActive || isReceiving ? '#0B0F14' : '#EEF2F6';
-    ctx.font = '700 15px monospace';
+        ? palette.lcdRxAccent
+        : palette.lcdSegOff;
+    ctx.fillRect(356, 24, 126, 42);
+    ctx.fillStyle =
+      isTxActive || isReceiving ? '#091019' : palette.lcdTextPrimary;
+    ctx.font = '700 28px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(statusText, 209, 30);
+    ctx.fillText(statusText, 419, 55);
     ctx.textAlign = 'left';
 
     const freqText = formatFrequencyMHz(band.frequencyMHz);
-    ctx.fillStyle = '#EEF2F6';
-    ctx.font = '700 28px monospace';
-    ctx.fillText(freqText, 16, 86);
+    ctx.fillStyle = palette.lcdTextPrimary;
+    ctx.font = '700 54px monospace';
+    ctx.fillText(freqText, 30, 158);
 
-    ctx.fillStyle = '#8FA3B8';
-    ctx.font = '500 14px monospace';
-    ctx.fillText(`OFFSET ${band.duplexLabel}`, 16, 110);
+    ctx.fillStyle = palette.lcdTextMuted;
+    ctx.font = '500 26px monospace';
+    ctx.fillText(`OFFSET ${band.duplexLabel}  ·  ${band.shortLabel}`, 30, 206);
 
     const activeSegments =
       role === 'tx'
@@ -158,24 +179,32 @@ export function HandheldTransceiver({
           : 0;
 
     for (let i = 0; i < 10; i++) {
-      const segX = 16 + i * 16;
-      const segY = 128;
+      const segX = 30 + i * 32;
+      const segY = 256;
       const isLit = i < activeSegments;
       if (isLit) {
-        ctx.fillStyle = i >= 8 && role === 'tx' ? '#F2A649' : accentColor;
+        ctx.fillStyle =
+          i >= 8 && role === 'tx' ? palette.lcdTxAccent : lcdAccentColor;
       } else {
-        ctx.fillStyle = '#1D2938';
+        ctx.fillStyle = palette.lcdSegOff;
       }
-      ctx.fillRect(segX, segY, 12, 14);
+      ctx.fillRect(segX, segY, 24, 28);
     }
 
-    ctx.fillStyle = isReceiving || isTxActive ? '#EEF2F6' : '#8FA3B8';
-    ctx.font = '600 15px monospace';
+    ctx.fillStyle =
+      isReceiving || isTxActive ? palette.lcdTextPrimary : palette.lcdTextMuted;
+    ctx.font = '600 28px monospace';
     ctx.textAlign = 'right';
     ctx.fillText(
-      role === 'tx' ? (active ? 'RF OUT' : 'IDLE') : active ? sMeterLabel : 'IDLE',
-      240,
-      140,
+      role === 'tx'
+        ? active
+          ? 'RF OUT'
+          : 'IDLE'
+        : active
+          ? sMeterLabel
+          : 'IDLE',
+      482,
+      280,
     );
     ctx.textAlign = 'left';
 
@@ -184,16 +213,24 @@ export function HandheldTransceiver({
     role,
     band.frequencyMHz,
     band.duplexLabel,
+    band.shortLabel,
     active,
     squelchOpen,
     txPowerWatts,
     sUnits,
     sMeterLabel,
-    accentColor,
+    lcdAccentColor,
+    palette.lcdBg,
+    palette.lcdBorderIdle,
+    palette.lcdTextPrimary,
+    palette.lcdTextMuted,
+    palette.lcdSegOff,
+    palette.lcdTxAccent,
+    palette.lcdRxAccent,
   ]);
 
   useFrame((_state, delta) => {
-    const targetPtt = role === 'tx' && active ? -0.47 : -0.502;
+    const targetPtt = role === 'tx' && active ? -0.478 : -0.51;
     const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-delta * 14);
     currentPttRef.current = THREE.MathUtils.lerp(
       currentPttRef.current,
@@ -212,10 +249,10 @@ export function HandheldTransceiver({
     const whipHeight = 0.85 * currentScaleRef.current + 0.45;
     if (whipMeshRef.current) {
       whipMeshRef.current.scale.y = whipHeight;
-      whipMeshRef.current.position.y = 1.62 + whipHeight / 2;
+      whipMeshRef.current.position.y = 1.64 + whipHeight / 2;
     }
     if (tipMeshRef.current) {
-      tipMeshRef.current.position.y = 1.62 + whipHeight;
+      tipMeshRef.current.position.y = 1.64 + whipHeight;
     }
 
     if (role === 'rx' && ringsRef.current) {
@@ -231,10 +268,10 @@ export function HandheldTransceiver({
           return;
         }
         const offset = (acousticPhaseRef.current + idx / 3) % 1;
-        const ringScale = 0.35 + offset * 0.9;
+        const ringScale = 0.3 + offset * 1.1;
         mesh.scale.set(ringScale, ringScale, 1);
         mesh.position.z = 0.3 + offset * 0.55;
-        mat.opacity = (1 - offset) * 0.48;
+        mat.opacity = (1 - offset * offset) * 0.48;
       });
     }
   });
@@ -244,66 +281,122 @@ export function HandheldTransceiver({
 
   return (
     <group position={position}>
-      {/* Beveled ruggedized polycarbonate chassis */}
+      {/* Sculpted anodized titanium/polycarbonate chassis */}
       <RoundedBox
-        args={[0.96, 1.54, 0.54]}
-        radius={0.07}
-        smoothness={4}
+        args={[0.98, 1.56, 0.54]}
+        radius={0.075}
+        smoothness={5}
         position={[0, 0.74, 0]}
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#253142" roughness={0.44} metalness={0.26} />
+        <meshStandardMaterial
+          color={palette.chassisBody}
+          roughness={0.34}
+          metalness={0.42}
+        />
       </RoundedBox>
 
-      {/* Recessed matte front bezel */}
+      {/* Recessed matte instrument front bezel */}
       <RoundedBox
-        args={[0.78, 1.32, 0.04]}
-        radius={0.03}
-        smoothness={3}
+        args={[0.8, 1.34, 0.045]}
+        radius={0.036}
+        smoothness={4}
         position={[0, 0.74, 0.258]}
       >
-        <meshStandardMaterial color="#18212e" roughness={0.62} metalness={0.18} />
-      </RoundedBox>
-
-      {/* Right rubberized grip rail */}
-      <RoundedBox
-        args={[0.07, 1.14, 0.44]}
-        radius={0.025}
-        smoothness={2}
-        position={[0.475, 0.7, 0]}
-      >
-        <meshStandardMaterial color="#121821" roughness={0.86} metalness={0.06} />
-      </RoundedBox>
-
-      {/* Side Push-to-Talk switch */}
-      <mesh ref={pttMeshRef} position={[-0.47, 0.9, 0]}>
-        <boxGeometry args={[0.1, 0.46, 0.28]} />
         <meshStandardMaterial
-          color={role === 'tx' && active ? '#F2A649' : '#2d3b4e'}
-          emissive={role === 'tx' && active ? '#F2A649' : '#000000'}
-          emissiveIntensity={role === 'tx' && active ? 0.55 : 0}
-          roughness={0.4}
+          color={palette.chassisBezel}
+          roughness={0.5}
+          metalness={0.28}
+        />
+      </RoundedBox>
+
+      {/* Brushed metal side trim rails */}
+      <RoundedBox
+        args={[0.05, 1.16, 0.42]}
+        radius={0.02}
+        smoothness={3}
+        position={[0.49, 0.72, 0]}
+      >
+        <meshStandardMaterial
+          color={palette.chassisMetal}
+          roughness={0.28}
+          metalness={0.78}
+        />
+      </RoundedBox>
+      <RoundedBox
+        args={[0.045, 0.52, 0.42]}
+        radius={0.018}
+        smoothness={3}
+        position={[-0.485, 0.38, 0]}
+      >
+        <meshStandardMaterial
+          color={palette.chassisMetal}
+          roughness={0.28}
+          metalness={0.78}
+        />
+      </RoundedBox>
+
+      {/* Side Push-to-Talk guard collar & switch */}
+      <mesh position={[-0.495, 0.9, 0]}>
+        <boxGeometry args={[0.04, 0.54, 0.34]} />
+        <meshStandardMaterial
+          color={palette.chassisTrim}
+          roughness={0.48}
+          metalness={0.45}
+        />
+      </mesh>
+      <mesh ref={pttMeshRef} position={[-0.478, 0.9, 0]}>
+        <boxGeometry args={[0.1, 0.44, 0.26]} />
+        <meshStandardMaterial
+          color={role === 'tx' && active ? accentColor : palette.chassisTrim}
+          emissive={role === 'tx' && active ? accentColor : '#000000'}
+          emissiveIntensity={role === 'tx' && active ? 0.65 : 0}
+          roughness={0.35}
+          metalness={0.25}
         />
       </mesh>
 
-      {/* Live CanvasTexture Backlit LCD */}
-      <mesh position={[0, 0.99, 0.281]}>
-        <planeGeometry args={[0.64, 0.4]} />
+      {/* Live CanvasTexture OLED LCD + protective glass sheen */}
+      <mesh position={[0, 1.0, 0.282]}>
+        <planeGeometry args={[0.66, 0.41]} />
         <meshStandardMaterial
           ref={lcdMatRef}
           emissive="#ffffff"
-          emissiveIntensity={ledActive ? 0.92 : 0.42}
-          roughness={0.22}
-          metalness={0.05}
+          emissiveIntensity={ledActive ? 0.96 : 0.48}
+          roughness={0.18}
+          metalness={0.06}
+        />
+      </mesh>
+      <mesh position={[0, 1.0, 0.285]}>
+        <planeGeometry args={[0.68, 0.43]} />
+        <meshStandardMaterial
+          color="#ffffff"
+          transparent
+          opacity={0.08}
+          roughness={0.05}
+          metalness={0.9}
+          depthWrite={false}
         />
       </mesh>
 
-      {/* Speaker grille ribs */}
-      {[-0.15, -0.05, 0.05, 0.15].map((yOffset) => (
-        <mesh key={yOffset} position={[0, 0.43 + yOffset, 0.281]}>
-          <boxGeometry args={[0.56, 0.032, 0.015]} />
-          <meshStandardMaterial color="#0b1017" roughness={0.82} />
+      {/* Recessed speaker grille pocket & crisp horizontal ribs */}
+      <mesh position={[0, 0.43, 0.278]}>
+        <boxGeometry args={[0.6, 0.42, 0.01]} />
+        <meshStandardMaterial
+          color={palette.chassisGrip}
+          roughness={0.85}
+          metalness={0.1}
+        />
+      </mesh>
+      {[-0.14, -0.07, 0, 0.07, 0.14].map((yOffset) => (
+        <mesh key={yOffset} position={[0, 0.43 + yOffset, 0.284]}>
+          <boxGeometry args={[0.54, 0.022, 0.012]} />
+          <meshStandardMaterial
+            color={palette.chassisMetal}
+            roughness={0.4}
+            metalness={0.62}
+          />
         </mesh>
       ))}
 
@@ -312,9 +405,9 @@ export function HandheldTransceiver({
         <group ref={ringsRef} position={[0, 0.43, 0]}>
           {[0, 1, 2].map((idx) => (
             <mesh key={idx} position={[0, 0, 0.32]}>
-              <ringGeometry args={[0.38, 0.43, 32]} />
+              <ringGeometry args={[0.38, 0.43, 36]} />
               <meshBasicMaterial
-                color="#67BFE0"
+                color={palette.rxAccent}
                 transparent
                 opacity={0}
                 side={THREE.DoubleSide}
@@ -325,61 +418,139 @@ export function HandheldTransceiver({
         </group>
       )}
 
-      {/* Top shoulder guard lugs & dual knurled rotary knobs */}
-      <mesh position={[-0.38, 1.54, 0]}>
+      {/* Top shoulder guard lugs & fluted dual rotary knobs */}
+      <mesh position={[-0.38, 1.55, 0]}>
         <boxGeometry args={[0.08, 0.14, 0.34]} />
-        <meshStandardMaterial color="#1a2432" roughness={0.6} metalness={0.25} />
+        <meshStandardMaterial
+          color={palette.chassisBezel}
+          roughness={0.5}
+          metalness={0.38}
+        />
       </mesh>
-      <group position={[-0.22, 1.57, 0]}>
+
+      {/* Channel rotary encoder */}
+      <group position={[-0.22, 1.58, 0]}>
         <mesh>
-          <cylinderGeometry args={[0.1, 0.11, 0.2, 20]} />
-          <meshStandardMaterial color="#2f3f54" roughness={0.42} metalness={0.48} />
+          <cylinderGeometry args={[0.095, 0.105, 0.2, 24]} />
+          <meshStandardMaterial
+            color={palette.chassisTrim}
+            roughness={0.32}
+            metalness={0.68}
+          />
         </mesh>
-        <mesh position={[0, 0.102, 0.045]}>
-          <boxGeometry args={[0.022, 0.01, 0.075]} />
-          <meshStandardMaterial color="#EEF2F6" />
+        {KNOB_FLUTES.map((idx) => {
+          const angle = (idx / KNOB_FLUTES.length) * Math.PI * 2;
+          return (
+            <mesh
+              key={idx}
+              position={[Math.cos(angle) * 0.098, 0, Math.sin(angle) * 0.098]}
+              rotation={[0, -angle, 0]}
+            >
+              <boxGeometry args={[0.014, 0.18, 0.014]} />
+              <meshStandardMaterial
+                color={palette.chassisMetal}
+                roughness={0.3}
+                metalness={0.75}
+              />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0.104, 0.042]}>
+          <boxGeometry args={[0.022, 0.012, 0.072]} />
+          <meshStandardMaterial color="#F8FAFC" />
         </mesh>
       </group>
-      <group position={[0.02, 1.55, 0]}>
+
+      {/* Volume / Squelch rotary encoder */}
+      <group position={[0.02, 1.56, 0]}>
         <mesh>
-          <cylinderGeometry args={[0.082, 0.092, 0.16, 20]} />
-          <meshStandardMaterial color="#2f3f54" roughness={0.42} metalness={0.48} />
+          <cylinderGeometry args={[0.08, 0.088, 0.16, 24]} />
+          <meshStandardMaterial
+            color={palette.chassisTrim}
+            roughness={0.32}
+            metalness={0.68}
+          />
         </mesh>
-        <mesh position={[0.03, 0.082, 0.03]}>
-          <boxGeometry args={[0.02, 0.01, 0.06]} />
-          <meshStandardMaterial color="#F2A649" />
+        {KNOB_FLUTES.map((idx) => {
+          const angle = (idx / KNOB_FLUTES.length) * Math.PI * 2;
+          return (
+            <mesh
+              key={idx}
+              position={[Math.cos(angle) * 0.082, 0, Math.sin(angle) * 0.082]}
+              rotation={[0, -angle, 0]}
+            >
+              <boxGeometry args={[0.012, 0.14, 0.012]} />
+              <meshStandardMaterial
+                color={palette.chassisMetal}
+                roughness={0.3}
+                metalness={0.75}
+              />
+            </mesh>
+          );
+        })}
+        <mesh position={[0.026, 0.084, 0.028]}>
+          <boxGeometry args={[0.02, 0.012, 0.056]} />
+          <meshStandardMaterial color={accentColor} />
         </mesh>
       </group>
 
       {/* TX / RX status indicator LED */}
-      <mesh position={[0.27, 1.4, 0.278]}>
-        <sphereGeometry args={[0.044, 14, 14]} />
+      <mesh position={[0.27, 1.4, 0.28]}>
+        <sphereGeometry args={[0.044, 16, 16]} />
         <meshStandardMaterial
-          color={ledActive ? accentColor : '#3a4a5e'}
+          color={ledActive ? accentColor : palette.chassisTrim}
           emissive={ledActive ? accentColor : '#000000'}
-          emissiveIntensity={ledActive ? 1.85 : 0}
+          emissiveIntensity={ledActive ? 2.1 : 0}
         />
       </mesh>
 
-      {/* Metallic SMA RF collar & tapered quarter-wave whip */}
-      <mesh position={[0.27, 1.55, 0]}>
-        <cylinderGeometry args={[0.068, 0.084, 0.15, 6]} />
-        <meshStandardMaterial color="#9aaab9" roughness={0.3} metalness={0.84} />
+      {/* Hexagonal SMA bulkhead collar, strain-relief boot & quarter-wave whip */}
+      <mesh position={[0.27, 1.54, 0]}>
+        <cylinderGeometry args={[0.072, 0.086, 0.12, 6]} />
+        <meshStandardMaterial
+          color={palette.chassisMetal}
+          roughness={0.2}
+          metalness={0.88}
+        />
       </mesh>
+      <mesh position={[0.27, 1.62, 0]}>
+        <cylinderGeometry args={[0.045, 0.062, 0.08, 16]} />
+        <meshStandardMaterial
+          color={palette.chassisGrip}
+          roughness={0.62}
+          metalness={0.18}
+        />
+      </mesh>
+      {whipGrooveOffsets.map((yOff) => (
+        <mesh key={yOff} position={[0.27, 1.61 + yOff, 0]}>
+          <cylinderGeometry args={[0.044, 0.044, 0.016, 14]} />
+          <meshStandardMaterial
+            color={palette.chassisTrim}
+            roughness={0.5}
+            metalness={0.4}
+          />
+        </mesh>
+      ))}
       <mesh
         ref={whipMeshRef}
-        position={[0.27, 1.62 + initialWhipHeight / 2, 0]}
+        position={[0.27, 1.64 + initialWhipHeight / 2, 0]}
         scale={[1, initialWhipHeight, 1]}
       >
-        <cylinderGeometry args={[0.02, 0.04, 1, 14]} />
-        <meshStandardMaterial color="#161d27" roughness={0.55} metalness={0.32} />
+        <cylinderGeometry args={[0.021, 0.04, 1, 16]} />
+        <meshStandardMaterial
+          color={palette.whipMaterial}
+          roughness={0.44}
+          metalness={0.42}
+        />
       </mesh>
-      <mesh ref={tipMeshRef} position={[0.27, 1.62 + initialWhipHeight, 0]}>
-        <sphereGeometry args={[0.038, 14, 14]} />
+      <mesh ref={tipMeshRef} position={[0.27, 1.64 + initialWhipHeight, 0]}>
+        <sphereGeometry args={[0.04, 16, 16]} />
         <meshStandardMaterial
           color={accentColor}
           emissive={accentColor}
-          emissiveIntensity={ledActive ? 1.15 : 0.22}
+          emissiveIntensity={ledActive ? 1.15 : 0.2}
+          roughness={0.25}
+          metalness={0.3}
         />
       </mesh>
     </group>

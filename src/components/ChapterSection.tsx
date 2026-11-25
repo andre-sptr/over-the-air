@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { StoryChapter } from '../chapters/storyChapters';
 import {
   BAND_LIST,
@@ -11,17 +11,20 @@ import {
   type RfBandConfig,
   type TxPowerWatts,
 } from '../lib/rfPhysics';
+import { SCENE_THEME_PALETTES, type ResolvedTheme } from '../lib/theme';
 
 interface ChapterSectionProps {
   chapter: StoryChapter;
   chapterIndex: number;
   isActive: boolean;
+  resolvedTheme: ResolvedTheme;
   activeBand: RfBandConfig;
   linkBudget: LinkBudgetResult;
   distanceKm: number;
   ridgeOffsetMeters: number;
   txPowerWatts: TxPowerWatts;
   isTransmitting: boolean;
+  prefersReducedMotion: boolean;
   onToggleTransmit: () => void;
   onSelectBand: (bandId: BandId) => void;
   onChangeDistance: (km: number) => void;
@@ -88,12 +91,14 @@ export function ChapterSection({
   chapter,
   chapterIndex,
   isActive,
+  resolvedTheme,
   activeBand,
   linkBudget,
   distanceKm,
   ridgeOffsetMeters,
   txPowerWatts,
   isTransmitting,
+  prefersReducedMotion,
   onToggleTransmit,
   onSelectBand,
   onChangeDistance,
@@ -101,8 +106,32 @@ export function ChapterSection({
   onResetLab,
   onNavigateChapter,
 }: ChapterSectionProps) {
+  const sectionRef = useRef<HTMLElement>(null);
   const isFirst = chapterIndex === 0;
   const headingId = isFirst ? 'story-start' : `${chapter.id}-heading`;
+  const palette = SCENE_THEME_PALETTES[resolvedTheme];
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      el.dataset.visible = 'true';
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          el.dataset.visible = 'true';
+        }
+      },
+      { threshold: 0.06, rootMargin: '0px 0px -4% 0px' },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [prefersReducedMotion]);
 
   const renderChapterMetaAndTitle = () => (
     <>
@@ -129,12 +158,14 @@ export function ChapterSection({
     </>
   );
 
-  // Chapter 01: Open-frame editorial masthead so the 3D radio occupies center stage
+  // Chapter 01: Open-frame hero masthead so the 3D radio occupies center stage
   if (isFirst) {
     return (
       <section
+        ref={sectionRef}
         id={chapter.id}
         data-chapter-index={chapterIndex}
+        data-visible="true"
         className="chapter-section align-hero"
         aria-labelledby={headingId}
       >
@@ -208,13 +239,27 @@ export function ChapterSection({
     const ellipseRy = Math.max(10, Math.min(28, linkBudget.fresnelMidMeters * 0.36));
     const statusColor =
       linkBudget.clearanceStatus === 'clear'
-        ? '#67BFE0'
+        ? palette.rxAccent
         : linkBudget.clearanceStatus === 'marginal'
-          ? '#F2A649'
-          : '#F07167';
+          ? palette.marginalAccent
+          : palette.obstructedAccent;
+
+    const fresnelFill =
+      linkBudget.clearanceStatus === 'obstructed'
+        ? resolvedTheme === 'dark'
+          ? 'rgba(248, 113, 113, 0.14)'
+          : 'rgba(185, 28, 28, 0.10)'
+        : linkBudget.clearanceStatus === 'marginal'
+          ? resolvedTheme === 'dark'
+            ? 'rgba(251, 191, 36, 0.13)'
+            : 'rgba(180, 83, 9, 0.09)'
+          : resolvedTheme === 'dark'
+            ? 'rgba(45, 212, 191, 0.12)'
+            : 'rgba(15, 118, 110, 0.09)';
 
     return (
       <section
+        ref={sectionRef}
         id={chapter.id}
         data-chapter-index={chapterIndex}
         className="chapter-section align-bottom-wide"
@@ -323,36 +368,45 @@ export function ChapterSection({
                   Terrain elevation and 1st Fresnel zone clearance profile across{' '}
                   {distanceKm} km
                 </title>
-                <rect width="360" height="112" rx="4" fill="#0B0F14" />
+                <rect width="360" height="112" rx="6" fill={palette.svgBg} />
+                <line
+                  x1="16"
+                  y1="52"
+                  x2="344"
+                  y2="52"
+                  stroke={palette.svgGrid}
+                  strokeWidth="1"
+                  strokeOpacity="0.65"
+                />
                 <ellipse
                   cx="180"
                   cy="52"
                   rx="144"
                   ry={ellipseRy}
-                  fill="rgba(103, 191, 224, 0.08)"
+                  fill={fresnelFill}
                   stroke={statusColor}
                   strokeDasharray="4 4"
-                  strokeWidth="1.4"
+                  strokeWidth="1.5"
                 />
                 <line
                   x1="36"
                   y1="52"
                   x2="324"
                   y2="52"
-                  stroke="#F2A649"
-                  strokeWidth="1.6"
-                  strokeOpacity="0.88"
+                  stroke={palette.txAccent}
+                  strokeWidth="1.75"
+                  strokeOpacity="0.9"
                 />
                 <path
                   d={`M0 102 L110 95 L180 ${ridgeCrestY.toFixed(1)} L250 94 L360 102 L360 112 L0 112 Z`}
-                  fill="#18212E"
-                  stroke="#5E738E"
-                  strokeWidth="1.4"
+                  fill={palette.svgTerrainFill}
+                  stroke={palette.svgTerrainStroke}
+                  strokeWidth="1.5"
                 />
-                <line x1="36" y1="52" x2="36" y2="96" stroke="#EEF2F6" strokeWidth="2" />
-                <circle cx="36" cy="52" r="3.2" fill="#F2A649" />
-                <line x1="324" y1="52" x2="324" y2="96" stroke="#EEF2F6" strokeWidth="2" />
-                <circle cx="324" cy="52" r="3.2" fill="#67BFE0" />
+                <line x1="36" y1="52" x2="36" y2="96" stroke={palette.svgTower} strokeWidth="2" />
+                <circle cx="36" cy="52" r="3.4" fill={palette.txAccent} />
+                <line x1="324" y1="52" x2="324" y2="96" stroke={palette.svgTower} strokeWidth="2" />
+                <circle cx="324" cy="52" r="3.4" fill={palette.rxAccent} />
               </svg>
             </div>
 
@@ -397,6 +451,7 @@ export function ChapterSection({
 
   return (
     <section
+      ref={sectionRef}
       id={chapter.id}
       data-chapter-index={chapterIndex}
       className={`chapter-section align-${chapter.layoutAlign}`}
@@ -429,21 +484,21 @@ export function ChapterSection({
                 Baseband voice waveform modulating an FM carrier at{' '}
                 {activeBand.shortLabel}
               </title>
-              <rect width="320" height="110" rx="4" fill="#0B0F14" />
-              <line x1="12" y1="30" x2="308" y2="30" stroke="#273445" strokeWidth="1" />
-              <line x1="12" y1="82" x2="308" y2="82" stroke="#273445" strokeWidth="1" />
+              <rect width="320" height="110" rx="6" fill={palette.svgBg} />
+              <line x1="12" y1="30" x2="308" y2="30" stroke={palette.svgGrid} strokeWidth="1" />
+              <line x1="12" y1="82" x2="308" y2="82" stroke={palette.svgGrid} strokeWidth="1" />
               <path
                 d={voicePath}
                 fill="none"
-                stroke="#67BFE0"
+                stroke={palette.rxAccent}
                 strokeWidth="2"
                 strokeOpacity={isTransmitting ? 0.95 : 0.45}
               />
               <path
                 d={carrierPath}
                 fill="none"
-                stroke="#F2A649"
-                strokeWidth="1.8"
+                stroke={palette.txAccent}
+                strokeWidth="1.9"
                 strokeOpacity={isTransmitting ? 0.95 : 0.45}
               />
             </svg>
@@ -622,10 +677,10 @@ export function ChapterSection({
               <summary>Engineering Notes &amp; Stack</summary>
               <ul className="architecture-list">
                 <li>
-                  Procedural React Three Fiber and custom GLSL shaders for
-                  dipole radiation lobes, topographic contours, GPU terrain
-                  deformation, and live CanvasTexture LCD readouts with zero
-                  external 3D assets.
+                  Procedural React Three Fiber with local Lightformer studio
+                  reflections, custom GLSL dipole radiation lobes, hillshaded
+                  topographic contours, GPU terrain deformation, and live OLED
+                  CanvasTexture readouts with zero external 3D assets.
                 </li>
                 <li>
                   Real ITU-R P.526 single knife-edge diffraction, Free-Space
@@ -637,9 +692,10 @@ export function ChapterSection({
                   switch clicks, squelch tails, and carrier monitoring.
                 </li>
                 <li>
-                  CSS Scroll-Driven progress timeline, scroll-snap native dialog
-                  drawer, keyboard shortcuts (1 to 6, T, M, P), and static 2D
-                  SVG schematic support for reduced motion.
+                  Synchronized Light and Dark themes following system
+                  color-scheme preference, CSS Scroll-Driven progress bar,
+                  keyboard shortcuts (1 to 6, D, T, M, P), and static 2D SVG
+                  schematic fallback.
                 </li>
               </ul>
             </details>

@@ -7,6 +7,7 @@ interface UseKeyboardShortcutsProps {
   onToggleTransmit: () => void;
   onToggleAudio: () => void;
   onTogglePause: () => void;
+  onToggleTheme: () => void;
 }
 
 export function useKeyboardShortcuts({
@@ -15,6 +16,7 @@ export function useKeyboardShortcuts({
   onToggleTransmit,
   onToggleAudio,
   onTogglePause,
+  onToggleTheme,
 }: UseKeyboardShortcutsProps): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -57,6 +59,9 @@ export function useKeyboardShortcuts({
       } else if (key === 'p') {
         event.preventDefault();
         onTogglePause();
+      } else if (key === 'd') {
+        event.preventDefault();
+        onToggleTheme();
       }
     };
 
@@ -70,5 +75,6 @@ export function useKeyboardShortcuts({
     onToggleTransmit,
     onToggleAudio,
     onTogglePause,
+    onToggleTheme,
   ]);
 }

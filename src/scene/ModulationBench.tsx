@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RfBandConfig } from '../lib/rfPhysics';
+import type { SceneThemePalette } from '../lib/theme';
 
 interface ModulationBenchProps {
+  palette: SceneThemePalette;
   band: RfBandConfig;
   isTransmitting: boolean;
   isPaused: boolean;
@@ -13,8 +15,9 @@ interface ModulationBenchProps {
 const SAMPLE_COUNT = 160;
 const START_X = -7.8;
 const SPAN_X = 3.9;
-const RIBBON_HALF_AUDIO = 0.028;
-const RIBBON_HALF_CARRIER = 0.034;
+const RIBBON_HALF_AUDIO = 0.036;
+const RIBBON_HALF_CARRIER = 0.042;
+const CALIBRATION_TICKS = [0.15, 0.32, 0.5, 0.68, 0.85];
 
 function createRibbonGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -33,6 +36,7 @@ function createRibbonGeometry(): THREE.BufferGeometry {
 }
 
 export function ModulationBench({
+  palette,
   band,
   isTransmitting,
   isPaused,
@@ -56,7 +60,7 @@ export function ModulationBench({
     ) as THREE.BufferAttribute;
 
     if (!isPaused && !prefersReducedMotion) {
-      phaseRef.current += delta * (isTransmitting ? 2.3 : 0.6);
+      phaseRef.current += delta * (isTransmitting ? 1.8 : 0.4);
     }
 
     const audioPos = audioAttr.array as Float32Array;
@@ -105,42 +109,73 @@ export function ModulationBench({
     <group>
       {/* Reference datum rails */}
       <mesh position={[START_X + SPAN_X / 2, 3.05, 0.2]}>
-        <boxGeometry args={[SPAN_X, 0.012, 0.012]} />
-        <meshBasicMaterial color="#2c4159" transparent opacity={0.65} />
+        <boxGeometry args={[SPAN_X, 0.014, 0.014]} />
+        <meshBasicMaterial color={palette.datumRail} transparent opacity={0.62} />
       </mesh>
       <mesh position={[START_X + SPAN_X / 2, 2.05, -0.02]}>
-        <boxGeometry args={[SPAN_X, 0.012, 0.012]} />
-        <meshBasicMaterial color="#2c4159" transparent opacity={0.65} />
+        <boxGeometry args={[SPAN_X, 0.014, 0.014]} />
+        <meshBasicMaterial color={palette.datumRail} transparent opacity={0.62} />
       </mesh>
 
-      {/* Subtle phase tie posts connecting speech track to FM carrier track */}
-      {[0.2, 0.38, 0.56, 0.74].map((u) => (
-        <mesh
-          key={u}
-          position={[START_X + u * SPAN_X, 2.55, 0.11]}
-        >
-          <boxGeometry args={[0.01, 0.96, 0.01]} />
-          <meshBasicMaterial color="#27384d" transparent opacity={0.55} />
+      {/* End-cap calibration stanchions */}
+      {[START_X, START_X + SPAN_X].map((capX) => (
+        <mesh key={capX} position={[capX, 2.55, 0.1]}>
+          <boxGeometry args={[0.018, 1.18, 0.018]} />
+          <meshBasicMaterial color={palette.datumRail} transparent opacity={0.7} />
         </mesh>
       ))}
 
-      {/* Luminous 3D baseband ribbon */}
+      {/* Calibration ticks along speech and FM carrier rails */}
+      {CALIBRATION_TICKS.map((u) => (
+        <group key={u}>
+          <mesh position={[START_X + u * SPAN_X, 3.05, 0.2]}>
+            <boxGeometry args={[0.012, 0.09, 0.012]} />
+            <meshBasicMaterial
+              color={palette.datumRail}
+              transparent
+              opacity={0.68}
+            />
+          </mesh>
+          <mesh position={[START_X + u * SPAN_X, 2.05, -0.02]}>
+            <boxGeometry args={[0.012, 0.09, 0.012]} />
+            <meshBasicMaterial
+              color={palette.datumRail}
+              transparent
+              opacity={0.68}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Subtle phase tie posts connecting speech track to FM carrier track */}
+      {[0.2, 0.38, 0.56, 0.74].map((u) => (
+        <mesh key={u} position={[START_X + u * SPAN_X, 2.55, 0.11]}>
+          <boxGeometry args={[0.012, 0.98, 0.012]} />
+          <meshBasicMaterial
+            color={palette.datumRail}
+            transparent
+            opacity={0.48}
+          />
+        </mesh>
+      ))}
+
+      {/* Precision 3D baseband speech ribbon */}
       <mesh geometry={audioGeo}>
         <meshBasicMaterial
-          color="#67BFE0"
+          color={palette.rxAccent}
           side={THREE.DoubleSide}
           transparent
-          opacity={isTransmitting ? 0.95 : 0.45}
+          opacity={isTransmitting ? 0.94 : 0.38}
         />
       </mesh>
 
-      {/* Luminous 3D FM carrier ribbon */}
+      {/* Precision 3D FM carrier ribbon */}
       <mesh geometry={carrierGeo}>
         <meshBasicMaterial
-          color="#F2A649"
+          color={palette.txAccent}
           side={THREE.DoubleSide}
           transparent
-          opacity={isTransmitting ? 0.96 : 0.42}
+          opacity={isTransmitting ? 0.94 : 0.38}
         />
       </mesh>
     </group>

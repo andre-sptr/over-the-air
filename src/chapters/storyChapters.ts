@@ -41,7 +41,7 @@ export const STORY_CHAPTERS: readonly StoryChapter[] = [
       'In FM voice radio, carrier amplitude stays constant while instantaneous frequency density encodes every consonant against background noise.',
     ],
     engineeringNote:
-      'Compare the two ribbons: slow cyan speech waves compress and stretch the faster amber RF carrier below them.',
+      'Compare the two ribbons: slow teal speech waves compress and stretch the faster cobalt RF carrier below them.',
     layoutAlign: 'left',
     cameraPos: [-5.8, 2.85, 6.2],
     cameraTarget: [-6.8, 2.45, 0],
@@ -89,7 +89,7 @@ export const STORY_CHAPTERS: readonly StoryChapter[] = [
       'Elevating the shared collinear antenna above valley clutter allows a 5-watt handheld to reach listeners across the far ridge.',
     ],
     engineeringNote:
-      'Notice the six copper cavity resonators routing the amber uplink onto the offset cyan downlink.',
+      'Notice the six cavity resonators routing the cobalt uplink onto the offset teal downlink.',
     layoutAlign: 'left',
     cameraPos: [0.6, 4.4, 8.6],
     cameraTarget: [-1.15, 3.85, 0],

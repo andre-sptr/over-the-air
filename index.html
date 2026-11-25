@@ -11,8 +11,18 @@
       name="description"
       content="An interactive 3D scrollytelling guide tracing a two-way radio signal from push-to-talk key-up through FM modulation, antenna radiation, ITU-R P.526 terrain diffraction, and hilltop repeater relay."
     />
-    <meta name="theme-color" content="#0B0F14" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0F15" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta && (saved === 'light' || saved === 'dark')) {
+          meta.content = saved;
+        }
+      } catch (e) {}
+    </script>
     <link rel="shortcut icon" href="/favicon.ico" />
     <link
       rel="icon"

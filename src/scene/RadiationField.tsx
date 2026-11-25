@@ -1,10 +1,12 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { SceneThemePalette } from '../lib/theme';
 
 interface RadiationFieldProps {
   origin: [number, number, number];
   whipHeight: number;
+  palette: SceneThemePalette;
   isTransmitting: boolean;
   isPaused: boolean;
   prefersReducedMotion: boolean;
@@ -31,16 +33,24 @@ const LOBE_VERTEX_SHADER = `
 const LOBE_FRAGMENT_SHADER = `
   uniform float uTime;
   uniform float uOpacity;
-  uniform vec3 uColor;
+  uniform float uIsLight;
+  uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
   varying float vPolar;
 
   void main() {
-    float fresnel = pow(1.0 - abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 2.1);
-    float bandWave = 0.55 + 0.45 * sin(vPolar * 14.0 - uTime * 3.0);
-    float alpha = (0.06 + fresnel * 0.34 + bandWave * 0.08) * uOpacity * smoothstep(0.08, 0.35, vPolar);
-    gl_FragColor = vec4(uColor, alpha);
+    float fresnel = pow(1.0 - abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 2.4);
+    float bandWave = 0.5 + 0.45 * sin(vPolar * 14.0 - uTime * 3.0);
+    vec3 finalColor = mix(uSecondaryColor, uPrimaryColor, smoothstep(0.15, 0.62, vPolar));
+    float baseFloor = mix(0.06, 0.12, uIsLight);
+    float fresnelBoost = mix(0.34, 0.44, uIsLight);
+    float waveBoost = mix(0.09, 0.15, uIsLight);
+    float alpha = (baseFloor + fresnel * fresnelBoost + bandWave * waveBoost)
+      * uOpacity
+      * smoothstep(0.08, 0.35, vPolar);
+    gl_FragColor = vec4(finalColor, clamp(alpha, 0.0, 0.85));
   }
 `;
 
@@ -54,13 +64,13 @@ const WHIP_GLOW_VERTEX = `
 
 const WHIP_GLOW_FRAGMENT = `
   uniform float uActive;
+  uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
   varying vec2 vUv;
   void main() {
     float currentDist = sin((1.0 - vUv.y) * 1.5707963);
-    vec3 baseAmber = vec3(0.949, 0.651, 0.286);
-    vec3 tipSky = vec3(0.404, 0.749, 0.878);
-    vec3 col = mix(tipSky, baseAmber, currentDist);
-    float alpha = (0.18 + 0.42 * currentDist) * uActive;
+    vec3 col = mix(uSecondaryColor, uPrimaryColor, currentDist);
+    float alpha = (0.24 + 0.48 * currentDist) * uActive;
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -68,6 +78,7 @@ const WHIP_GLOW_FRAGMENT = `
 export function RadiationField({
   origin,
   whipHeight,
+  palette,
   isTransmitting,
   isPaused,
   prefersReducedMotion,
@@ -81,7 +92,9 @@ export function RadiationField({
     () => ({
       uTime: { value: 0 },
       uOpacity: { value: 0.72 },
-      uColor: { value: new THREE.Color('#F2A649') },
+      uIsLight: { value: 0 },
+      uPrimaryColor: { value: new THREE.Color('#60A5FA') },
+      uSecondaryColor: { value: new THREE.Color('#2DD4BF') },
     }),
     [],
   );
@@ -89,17 +102,41 @@ export function RadiationField({
   const whipUniforms = useMemo(
     () => ({
       uActive: { value: 0.85 },
+      uPrimaryColor: { value: new THREE.Color('#60A5FA') },
+      uSecondaryColor: { value: new THREE.Color('#2DD4BF') },
     }),
     [],
   );
 
+  useEffect(() => {
+    const blendingMode = palette.useAdditiveBlending
+      ? THREE.AdditiveBlending
+      : THREE.NormalBlending;
+    const isLightValue = palette.useAdditiveBlending ? 0.0 : 1.0;
+
+    if (lobeMatRef.current) {
+      lobeMatRef.current.uniforms.uPrimaryColor.value.set(palette.txAccent);
+      lobeMatRef.current.uniforms.uSecondaryColor.value.set(palette.rxAccent);
+      lobeMatRef.current.uniforms.uIsLight.value = isLightValue;
+      lobeMatRef.current.blending = blendingMode;
+      lobeMatRef.current.needsUpdate = true;
+    }
+
+    if (whipMatRef.current) {
+      whipMatRef.current.uniforms.uPrimaryColor.value.set(palette.txAccent);
+      whipMatRef.current.uniforms.uSecondaryColor.value.set(palette.rxAccent);
+      whipMatRef.current.blending = blendingMode;
+      whipMatRef.current.needsUpdate = true;
+    }
+  }, [palette.txAccent, palette.rxAccent, palette.useAdditiveBlending]);
+
   useFrame((_state, delta) => {
     if (lobeMatRef.current) {
-      const targetOpacity = isTransmitting ? 0.78 : 0.22;
+      const targetOpacity = isTransmitting ? 0.78 : 0.24;
       lobeMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.lerp(
         lobeMatRef.current.uniforms.uOpacity.value,
         targetOpacity,
-        1 - Math.exp(-delta * 6),
+        1 - Math.exp(-delta * 3.5),
       );
       if (!isPaused && !prefersReducedMotion) {
         lobeMatRef.current.uniforms.uTime.value +=
@@ -108,7 +145,7 @@ export function RadiationField({
     }
 
     if (whipMatRef.current) {
-      whipMatRef.current.uniforms.uActive.value = isTransmitting ? 0.85 : 0.18;
+      whipMatRef.current.uniforms.uActive.value = isTransmitting ? 0.85 : 0.2;
     }
 
     if (!isPaused && !prefersReducedMotion && isTransmitting) {
@@ -116,16 +153,21 @@ export function RadiationField({
     }
 
     if (ringsRef.current) {
+      const peakOpacity = palette.useAdditiveBlending ? 0.5 : 0.62;
       ringsRef.current.children.forEach((child, idx) => {
         const offset = (pulseRef.current + idx / 3) % 1;
-        const scale = 0.55 + offset * 2.2;
+        const scale = 0.4 + offset * 2.6;
         child.scale.set(scale, scale, 1);
         const mesh = child as THREE.Mesh;
         const mat = mesh.material as THREE.MeshBasicMaterial;
-        mat.opacity = isTransmitting ? (1 - offset) * 0.52 : 0.14;
+        mat.opacity = isTransmitting ? (1 - offset * offset) * peakOpacity : 0.16;
       });
     }
   });
+
+  const blendingMode = palette.useAdditiveBlending
+    ? THREE.AdditiveBlending
+    : THREE.NormalBlending;
 
   return (
     <group>
@@ -139,7 +181,7 @@ export function RadiationField({
           uniforms={whipUniforms}
           transparent
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
+          blending={blendingMode}
         />
       </mesh>
 
@@ -150,9 +192,9 @@ export function RadiationField({
             <mesh key={idx}>
               <torusGeometry args={[1, 0.022, 10, 56]} />
               <meshBasicMaterial
-                color="#F2A649"
+                color={palette.txAccent}
                 transparent
-                opacity={0.35}
+                opacity={0.42}
                 depthWrite={false}
               />
             </mesh>
@@ -168,7 +210,7 @@ export function RadiationField({
             uniforms={lobeUniforms}
             transparent
             depthWrite={false}
-            blending={THREE.AdditiveBlending}
+            blending={blendingMode}
             side={THREE.DoubleSide}
           />
         </mesh>

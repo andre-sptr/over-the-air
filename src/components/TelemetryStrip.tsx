@@ -9,6 +9,7 @@ import {
   type RfBandConfig,
   type TxPowerWatts,
 } from '../lib/rfPhysics';
+import { ChevronDownIcon } from './Icons';
 
 interface TelemetryStripProps {
   activeBand: RfBandConfig;
@@ -45,7 +46,8 @@ export function TelemetryStrip({
       <div className="telemetry-mobile-bar">
         <div className="telemetry-mobile-summary">
           <span className="tx-status-badge" data-active={isTransmitting}>
-            {isTransmitting ? 'TX' : 'STBY'}
+            <span className="tx-status-dot" aria-hidden="true" />
+            <span>{isTransmitting ? 'TX' : 'STBY'}</span>
           </span>
           <span className="mono-num telemetry-mobile-freq">
             {activeBand.shortLabel} · {txPowerWatts}W ·{' '}
@@ -59,7 +61,8 @@ export function TelemetryStrip({
           aria-controls="telemetry-body"
           onClick={() => setMobileExpanded((prev) => !prev)}
         >
-          {mobileExpanded ? 'Hide RF' : 'RF Panel'}
+          <span>{mobileExpanded ? 'Hide RF' : 'RF Panel'}</span>
+          <ChevronDownIcon className="telemetry-chevron" />
         </button>
       </div>
 
@@ -70,7 +73,8 @@ export function TelemetryStrip({
             Link Physics ({distanceKm} km)
           </span>
           <span className="tx-status-badge" data-active={isTransmitting}>
-            {isTransmitting ? 'TX Active' : 'Standby'}
+            <span className="tx-status-dot" aria-hidden="true" />
+            <span>{isTransmitting ? 'TX Active' : 'Standby'}</span>
           </span>
         </div>
         <button
@@ -80,7 +84,8 @@ export function TelemetryStrip({
           aria-controls="telemetry-body"
           onClick={() => setDesktopCollapsed((prev) => !prev)}
         >
-          {desktopCollapsed ? 'Expand' : 'Collapse'}
+          <span>{desktopCollapsed ? 'Expand' : 'Collapse'}</span>
+          <ChevronDownIcon className="telemetry-chevron" />
         </button>
       </div>
 

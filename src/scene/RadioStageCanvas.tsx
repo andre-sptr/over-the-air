@@ -1,5 +1,7 @@
 import {
   Component,
+  useEffect,
+  useRef,
   useState,
   type MutableRefObject,
   type ReactNode,
@@ -14,6 +16,7 @@ import type {
   RfBandConfig,
   TxPowerWatts,
 } from '../lib/rfPhysics';
+import { SCENE_THEME_PALETTES, type ResolvedTheme } from '../lib/theme';
 import { RadioStoryScene } from './RadioStoryScene';
 import { isWebGLAvailable } from './webglSupport';
 
@@ -21,6 +24,7 @@ interface RadioStageCanvasProps {
   scrollStateRef: MutableRefObject<ScrollStoryState>;
   activeChapter: StoryChapter;
   activeChapterIndex: number;
+  resolvedTheme: ResolvedTheme;
   band: RfBandConfig;
   linkBudget: LinkBudgetResult;
   distanceKm: number;
@@ -58,6 +62,7 @@ export function RadioStageCanvas({
   scrollStateRef,
   activeChapter,
   activeChapterIndex,
+  resolvedTheme,
   band,
   linkBudget,
   distanceKm,
@@ -74,6 +79,14 @@ export function RadioStageCanvas({
   const [contextLost, setContextLost] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [attemptKey, setAttemptKey] = useState(0);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const palette = SCENE_THEME_PALETTES[resolvedTheme];
+
+  useEffect(() => {
+    if (rendererRef.current) {
+      rendererRef.current.toneMappingExposure = palette.exposure;
+    }
+  }, [palette.exposure]);
 
   const handleRetry = () => {
     setWebglCapable(isWebGLAvailable());
@@ -86,6 +99,7 @@ export function RadioStageCanvas({
   const fallbackNode = (
     <StaticSignalSchematic
       activeChapterIndex={chapterIdx}
+      resolvedTheme={resolvedTheme}
       band={band}
       linkBudget={linkBudget}
       distanceKm={distanceKm}
@@ -120,15 +134,17 @@ export function RadioStageCanvas({
       <CanvasErrorBoundary fallback={fallbackNode}>
         <Canvas
           key={attemptKey}
-          dpr={[1, 1.75]}
-          camera={{ position: [-11.8, 2.25, 4.9], fov: 44, near: 0.1, far: 96 }}
+          dpr={[1, 2]}
+          camera={{ position: [-11.8, 2.25, 4.9], fov: 42, near: 0.1, far: 96 }}
           gl={{
             antialias: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: palette.exposure,
           }}
           onCreated={({ gl }) => {
+            rendererRef.current = gl;
+            gl.toneMappingExposure = palette.exposure;
             setSceneReady(true);
             gl.domElement.addEventListener(
               'webglcontextlost',
@@ -143,6 +159,7 @@ export function RadioStageCanvas({
           <RadioStoryScene
             scrollStateRef={scrollStateRef}
             activeChapterIndex={activeChapterIndex}
+            resolvedTheme={resolvedTheme}
             band={band}
             linkBudget={linkBudget}
             distanceKm={distanceKm}

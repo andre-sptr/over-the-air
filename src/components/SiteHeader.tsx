@@ -1,13 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StoryChapter } from '../chapters/storyChapters';
+import type { ResolvedTheme } from '../lib/theme';
+import {
+  ChaptersIcon,
+  CloseIcon,
+  MoonIcon,
+  OrbitIcon,
+  PauseIcon,
+  PlayIcon,
+  SunIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
+} from './Icons';
 
 interface SiteHeaderProps {
   chapters: readonly StoryChapter[];
   activeChapterIndex: number;
+  resolvedTheme: ResolvedTheme;
   isPaused: boolean;
   audioEnabled: boolean;
   inspectMode: boolean;
   prefersReducedMotion: boolean;
+  onToggleTheme: () => void;
   onTogglePause: () => void;
   onToggleAudio: () => void;
   onToggleInspect: () => void;
@@ -17,10 +31,12 @@ interface SiteHeaderProps {
 export function SiteHeader({
   chapters,
   activeChapterIndex,
+  resolvedTheme,
   isPaused,
   audioEnabled,
   inspectMode,
   prefersReducedMotion,
+  onToggleTheme,
   onTogglePause,
   onToggleAudio,
   onToggleInspect,
@@ -198,6 +214,9 @@ export function SiteHeader({
     };
   }, [finalizeClose]);
 
+  const themeActionLabel =
+    resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+
   return (
     <>
       <header className="site-header">
@@ -210,7 +229,8 @@ export function SiteHeader({
               onNavigateChapter('key-up');
             }}
           >
-            Over the Air
+            <span className="wordmark-short">OTA</span>
+            <span className="wordmark-full">Over the Air</span>
           </a>
 
           <nav className="desktop-chapter-nav" aria-label="Chapters">
@@ -222,6 +242,7 @@ export function SiteHeader({
                     <a
                       href={`#${chapter.id}`}
                       className="chapter-nav-link"
+                      aria-label={`${chapter.indexLabel} ${chapter.navLabel}`}
                       aria-current={isActive ? 'location' : undefined}
                       onClick={(event) => {
                         event.preventDefault();
@@ -229,7 +250,7 @@ export function SiteHeader({
                       }}
                     >
                       <span className="mono-num">{chapter.indexLabel}</span>
-                      <span>{chapter.navLabel}</span>
+                      <span className="chapter-nav-label">{chapter.navLabel}</span>
                     </a>
                   </li>
                 );
@@ -240,26 +261,46 @@ export function SiteHeader({
           <div className="header-actions">
             <button
               type="button"
-              className="btn-secondary header-btn"
-              onClick={onToggleAudio}
+              className="btn-secondary header-btn header-icon-btn"
+              onClick={onToggleTheme}
+              aria-label={themeActionLabel}
+              title={`${themeActionLabel} (D)`}
             >
-              {audioEnabled ? 'Sound: On' : 'Sound: Off'}
+              {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
+            </button>
+
+            <button
+              type="button"
+              className="btn-secondary header-btn header-icon-btn"
+              onClick={onToggleAudio}
+              aria-pressed={audioEnabled}
+              aria-label={audioEnabled ? 'Mute RF audio' : 'Enable RF audio'}
+              title={audioEnabled ? 'Mute RF audio (M)' : 'Enable RF audio (M)'}
+            >
+              {audioEnabled ? <VolumeOnIcon /> : <VolumeOffIcon />}
             </button>
 
             <button
               type="button"
               className="btn-secondary header-btn header-inspect-btn"
               onClick={onToggleInspect}
+              aria-pressed={inspectMode}
             >
-              {inspectMode ? 'Story Cam' : 'Inspect 3D'}
+              <OrbitIcon />
+              <span>{inspectMode ? 'Story Cam' : 'Inspect 3D'}</span>
             </button>
 
             <button
               type="button"
-              className="btn-secondary header-btn"
+              className="btn-secondary header-btn header-icon-btn"
               onClick={onTogglePause}
+              aria-pressed={isPaused}
+              aria-label={isPaused ? 'Resume 3D animation' : 'Pause 3D animation'}
+              title={
+                isPaused ? 'Resume 3D animation (P)' : 'Pause 3D animation (P)'
+              }
             >
-              {isPaused ? 'Resume 3D' : 'Pause 3D'}
+              {isPaused ? <PlayIcon /> : <PauseIcon />}
             </button>
 
             <button
@@ -270,7 +311,8 @@ export function SiteHeader({
               aria-controls="chapters-drawer"
               aria-haspopup="dialog"
             >
-              Chapters
+              <ChaptersIcon />
+              <span>Chapters</span>
             </button>
           </div>
         </div>
@@ -305,7 +347,8 @@ export function SiteHeader({
                 autoFocus
                 onClick={() => closeDrawer(false)}
               >
-                Close
+                <CloseIcon />
+                <span>Close</span>
               </button>
             </div>
 
