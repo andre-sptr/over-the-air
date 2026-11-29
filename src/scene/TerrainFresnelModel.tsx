@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LinkBudgetResult, RfBandConfig } from '../lib/rfPhysics';
 import type { SceneThemePalette } from '../lib/theme';
+import { RepeaterSummitModel } from './RepeaterSummitModel';
 import {
+  REPEATER_FEED_OFFSET,
   RX_POSITION,
   TX_POSITION,
   getBaseRidgeHeight,
@@ -11,7 +13,7 @@ import {
   getSpurMask,
 } from './sceneMath';
 
-interface TerrainRepeaterLinkProps {
+interface TerrainFresnelModelProps {
   palette: SceneThemePalette;
   band: RfBandConfig;
   linkBudget: LinkBudgetResult;
@@ -20,6 +22,9 @@ interface TerrainRepeaterLinkProps {
   isTransmitting: boolean;
   isPaused: boolean;
   prefersReducedMotion: boolean;
+  showFresnelEllipsoid?: boolean;
+  linkMode?: 'repeater' | 'simplex';
+  showRadios?: boolean;
 }
 
 const TERRAIN_VERTEX_SHADER = `
@@ -61,7 +66,6 @@ const TERRAIN_FRAGMENT_SHADER = `
   uniform vec3 uSlopeColor;
   uniform vec3 uContourColor;
   uniform vec3 uSpurContourColor;
-  uniform vec3 uBgColor;
   uniform float uContourStrength;
   uniform float uHillshadeStrength;
 
@@ -73,26 +77,29 @@ const TERRAIN_FRAGMENT_SHADER = `
   void main() {
     vec3 fNormal = normalize(vNormalSmooth);
     vec3 sunDir = normalize(vec3(0.55, 0.78, 0.35));
-    float hillshade = clamp(dot(fNormal, sunDir), 0.15, 1.0);
+    float hillshade = clamp(dot(fNormal, sunDir), 0.18, 1.0);
 
     float contourDist = abs(fract(vElevation * 3.1) - 0.5);
     float contourLine = 1.0 - smoothstep(0.0, 0.055, contourDist);
 
     float elevFactor = clamp((vElevation + 0.5) / 5.2, 0.0, 1.0);
     vec3 baseCol = mix(uValleyColor, uRidgeColor, elevFactor);
-    baseCol = mix(baseCol, uSlopeColor, elevFactor * 0.32);
+    baseCol = mix(baseCol, uSlopeColor, elevFactor * 0.28);
     baseCol *= mix(
       1.0 - uHillshadeStrength,
-      1.0 + uHillshadeStrength * 0.45,
+      1.0 + uHillshadeStrength * 0.42,
       hillshade
     );
 
     vec3 contourCol = mix(uContourColor, uSpurContourColor, vSpurMask);
     vec3 lit = mix(baseCol, contourCol, contourLine * uContourStrength);
 
-    float radialDist = length(vWorldXZ * vec2(0.042, 0.062));
-    float edgeFade = smoothstep(0.45, 0.92, radialDist);
-    gl_FragColor = vec4(mix(lit, uBgColor, edgeFade), 1.0);
+    // Smooth radial island fade to transparent alpha for frameless editorial paper
+    float radialDist = length(vWorldXZ * vec2(0.056, 0.118));
+    float edgeFade = smoothstep(0.32, 0.84, radialDist);
+    float alpha = 1.0 - edgeFade;
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(lit, alpha);
   }
 `;
 
@@ -121,9 +128,9 @@ const FRESNEL_FRAGMENT_SHADER = `
     float rim = pow(1.0 - abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 2.0);
     float lonLines = 1.0 - smoothstep(0.0, 0.035, abs(fract(vUv.x * 10.0) - 0.5));
     float latLines = 1.0 - smoothstep(0.0, 0.04, abs(fract(vUv.y * 7.0) - 0.5));
-    float grid = max(lonLines, latLines) * mix(0.55, 0.68, uIsLight);
-    float floorFill = mix(0.04, 0.07, uIsLight);
-    float alpha = clamp((rim * 0.52 + grid * 0.44 + floorFill) * uOpacity, 0.0, 0.85);
+    float grid = max(lonLines, latLines) * mix(0.55, 0.72, uIsLight);
+    float floorFill = mix(0.05, 0.09, uIsLight);
+    float alpha = clamp((rim * 0.52 + grid * 0.46 + floorFill) * uOpacity, 0.0, 0.85);
     gl_FragColor = vec4(uColor, alpha);
   }
 `;
@@ -159,21 +166,7 @@ function computeSegmentTransform(
   };
 }
 
-const MAST_BAYS: readonly [number, number][] = [
-  [0.18, 0.8],
-  [0.8, 1.65],
-  [1.65, 2.5],
-  [2.5, 3.3],
-];
-
-const MAST_LEGS: readonly [number, number][] = [
-  [-0.19, -0.19],
-  [0.19, -0.19],
-  [-0.19, 0.19],
-  [0.19, 0.19],
-];
-
-export function TerrainRepeaterLink({
+export function TerrainFresnelModel({
   palette,
   band,
   linkBudget,
@@ -182,8 +175,10 @@ export function TerrainRepeaterLink({
   isTransmitting,
   isPaused,
   prefersReducedMotion,
-}: TerrainRepeaterLinkProps) {
-  const beaconMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  showFresnelEllipsoid = true,
+  linkMode = 'repeater',
+  showRadios = false,
+}: TerrainFresnelModelProps) {
   const terrainMatRef = useRef<THREE.ShaderMaterial>(null);
   const fresnelMatRef = useRef<THREE.ShaderMaterial>(null);
   const uplinkPacketsRef = useRef<THREE.InstancedMesh>(null);
@@ -194,7 +189,7 @@ export function TerrainRepeaterLink({
   const tmpPos = useRef(new THREE.Vector3());
 
   const terrainGeometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(56, 38, 148, 92);
+    const geo = new THREE.PlaneGeometry(52, 34, 140, 86);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const spurMask = new Float32Array(pos.count);
@@ -214,38 +209,34 @@ export function TerrainRepeaterLink({
   const terrainUniforms = useMemo(
     () => ({
       uRidgeLift: { value: getDynamicRidgeDelta(-45) },
-      uValleyColor: { value: new THREE.Color('#101826') },
-      uRidgeColor: { value: new THREE.Color('#1B273A') },
-      uSlopeColor: { value: new THREE.Color('#1E324F') },
-      uContourColor: { value: new THREE.Color('#334B69') },
-      uSpurContourColor: { value: new THREE.Color('#60A5FA') },
-      uBgColor: { value: new THREE.Color('#0B0F15') },
-      uContourStrength: { value: 0.54 },
-      uHillshadeStrength: { value: 0.3 },
+      uValleyColor: { value: new THREE.Color('#E8ECEF') },
+      uRidgeColor: { value: new THREE.Color('#CBD5E1') },
+      uSlopeColor: { value: new THREE.Color('#DBEAFE') },
+      uContourColor: { value: new THREE.Color('#64748B') },
+      uSpurContourColor: { value: new THREE.Color('#1D4ED8') },
+      uContourStrength: { value: 0.48 },
+      uHillshadeStrength: { value: 0.25 },
     }),
     [],
   );
 
   const fresnelUniforms = useMemo(
     () => ({
-      uColor: { value: new THREE.Color('#2DD4BF') },
-      uOpacity: { value: 0.72 },
-      uIsLight: { value: 0 },
+      uColor: { value: new THREE.Color('#047857') },
+      uOpacity: { value: 0.8 },
+      uIsLight: { value: 1 },
     }),
     [],
   );
 
   useEffect(() => {
-    if (!terrainMatRef.current) {
-      return;
-    }
+    if (!terrainMatRef.current) return;
     const u = terrainMatRef.current.uniforms;
     u.uValleyColor.value.set(palette.terrainValley);
     u.uRidgeColor.value.set(palette.terrainRidge);
     u.uSlopeColor.value.set(palette.terrainSlope);
     u.uContourColor.value.set(palette.terrainContour);
     u.uSpurContourColor.value.set(palette.terrainSpurContour);
-    u.uBgColor.value.set(palette.terrainEdgeBg);
     u.uContourStrength.value = palette.terrainContourStrength;
     u.uHillshadeStrength.value = palette.terrainHillshadeStrength;
   }, [
@@ -254,34 +245,42 @@ export function TerrainRepeaterLink({
     palette.terrainSlope,
     palette.terrainContour,
     palette.terrainSpurContour,
-    palette.terrainEdgeBg,
     palette.terrainContourStrength,
     palette.terrainHillshadeStrength,
   ]);
 
   const summitY = useMemo(() => getBaseRidgeHeight(0, 0), []);
+  const whipHeight = 0.85 * band.whipScale + 0.45;
+
   const txTip = useMemo(
     () =>
       new THREE.Vector3(
         TX_POSITION[0] + 0.27,
-        TX_POSITION[1] + 1.64 + 0.85 * band.whipScale + 0.45,
+        TX_POSITION[1] + 1.64 + whipHeight,
         0,
       ),
-    [band.whipScale],
+    [whipHeight],
   );
   const repeaterFeed = useMemo(
-    () => new THREE.Vector3(0.3, summitY + 3.55, 0),
+    () =>
+      new THREE.Vector3(
+        REPEATER_FEED_OFFSET[0],
+        summitY + REPEATER_FEED_OFFSET[1],
+        REPEATER_FEED_OFFSET[2],
+      ),
     [summitY],
   );
   const rxTip = useMemo(
     () =>
       new THREE.Vector3(
         RX_POSITION[0] + 0.27,
-        RX_POSITION[1] + 1.64 + 0.85 * band.whipScale + 0.45,
+        RX_POSITION[1] + 1.64 + whipHeight,
         0,
       ),
-    [band.whipScale],
+    [whipHeight],
   );
+
+  const mountainHitPoint = useMemo(() => new THREE.Vector3(-4.2, 2.35, 0), []);
 
   const uplinkSeg = useMemo(
     () => computeSegmentTransform(txTip, repeaterFeed),
@@ -291,55 +290,24 @@ export function TerrainRepeaterLink({
     () => computeSegmentTransform(repeaterFeed, rxTip),
     [repeaterFeed, rxTip],
   );
+  const simplexBlockedSeg = useMemo(
+    () => computeSegmentTransform(txTip, mountainHitPoint),
+    [txTip, mountainHitPoint],
+  );
 
   const directBlockedLine = useMemo(() => {
     const directGeo = new THREE.BufferGeometry().setFromPoints([txTip, rxTip]);
     const directMat = new THREE.LineDashedMaterial({
-      color: '#64748B',
+      color: palette.directBlockedLine,
       dashSize: 0.35,
       gapSize: 0.25,
       transparent: true,
-      opacity: 0.42,
+      opacity: linkMode === 'simplex' ? 0.85 : 0.35,
     });
     const directLine = new THREE.Line(directGeo, directMat);
     directLine.computeLineDistances();
     return directLine;
-  }, [txTip, rxTip]);
-
-  useEffect(() => {
-    const mat = directBlockedLine.material as THREE.LineDashedMaterial;
-    mat.color.set(palette.directBlockedLine);
-  }, [directBlockedLine, palette.directBlockedLine]);
-
-  // Precompute diagonal X cross-bracing struts on front & back faces of mast
-  const mastBracing = useMemo(() => {
-    const struts: SegmentTransform[] = [];
-    const halfX = 0.19 * 0.65;
-    const zFront = 0.19 * 0.65;
-    const zBack = -0.19 * 0.65;
-
-    for (const [y0, y1] of MAST_BAYS) {
-      struts.push(
-        computeSegmentTransform(
-          new THREE.Vector3(0.3 - halfX, y0, zFront),
-          new THREE.Vector3(0.3 + halfX, y1, zFront),
-        ),
-        computeSegmentTransform(
-          new THREE.Vector3(0.3 + halfX, y0, zFront),
-          new THREE.Vector3(0.3 - halfX, y1, zFront),
-        ),
-        computeSegmentTransform(
-          new THREE.Vector3(0.3 - halfX, y0, zBack),
-          new THREE.Vector3(0.3 + halfX, y1, zBack),
-        ),
-        computeSegmentTransform(
-          new THREE.Vector3(0.3 + halfX, y0, zBack),
-          new THREE.Vector3(0.3 - halfX, y1, zBack),
-        ),
-      );
-    }
-    return struts;
-  }, []);
+  }, [txTip, rxTip, palette.directBlockedLine, linkMode]);
 
   useEffect(() => {
     return () => {
@@ -355,9 +323,7 @@ export function TerrainRepeaterLink({
   }, [directBlockedLine]);
 
   useEffect(() => {
-    if (!fresnelMatRef.current) {
-      return;
-    }
+    if (!fresnelMatRef.current) return;
     const colorHex =
       linkBudget.clearanceStatus === 'clear'
         ? palette.rxAccent
@@ -376,7 +342,7 @@ export function TerrainRepeaterLink({
     palette.useAdditiveBlending,
   ]);
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_state, delta) => {
     const targetLift = getDynamicRidgeDelta(ridgeOffsetMeters);
     liftRef.current = THREE.MathUtils.lerp(
       liftRef.current,
@@ -388,22 +354,11 @@ export function TerrainRepeaterLink({
     }
 
     if (fresnelMatRef.current) {
-      fresnelMatRef.current.uniforms.uOpacity.value = isTransmitting
-        ? 0.8
-        : 0.34;
-    }
-
-    if (beaconMatRef.current) {
-      if (isPaused || prefersReducedMotion) {
-        beaconMatRef.current.emissiveIntensity = 1.25;
-      } else {
-        const wave = 0.5 + 0.5 * Math.sin(clock.getElapsedTime() * Math.PI * 0.5);
-        beaconMatRef.current.emissiveIntensity = 0.65 + wave * 1.15;
-      }
+      fresnelMatRef.current.uniforms.uOpacity.value = isTransmitting ? 0.86 : 0.4;
     }
 
     if (!isPaused && !prefersReducedMotion && isTransmitting) {
-      packetPhaseRef.current = (packetPhaseRef.current + delta * 0.28) % 1;
+      packetPhaseRef.current = (packetPhaseRef.current + delta * 0.32) % 1;
     }
 
     const obj = dummyObj.current;
@@ -411,13 +366,14 @@ export function TerrainRepeaterLink({
     const isObstructed = linkBudget.clearanceStatus === 'obstructed';
 
     if (uplinkPacketsRef.current) {
+      const showUplink = isTransmitting && linkMode === 'repeater';
       obj.quaternion.copy(uplinkSeg.quatY);
       for (let i = 0; i < PACKET_COUNT; i++) {
         const t = (packetPhaseRef.current + i / PACKET_COUNT) % 1;
         pos.lerpVectors(txTip, repeaterFeed, t);
         obj.position.copy(pos);
-        const atten = isObstructed && t > 0.48 ? 0.44 : 1.0;
-        const scale = isTransmitting ? 0.068 * atten : 0.001;
+        const atten = isObstructed && t > 0.48 ? 0.45 : 1.0;
+        const scale = showUplink ? 0.068 * atten : 0.001;
         obj.scale.setScalar(scale);
         obj.updateMatrix();
         uplinkPacketsRef.current.setMatrixAt(i, obj.matrix);
@@ -426,8 +382,9 @@ export function TerrainRepeaterLink({
     }
 
     if (downlinkPacketsRef.current) {
+      const rxActive =
+        isTransmitting && linkMode === 'repeater' && linkBudget.squelchOpen;
       obj.quaternion.copy(downlinkSeg.quatY);
-      const rxActive = isTransmitting && linkBudget.squelchOpen;
       for (let i = 0; i < PACKET_COUNT; i++) {
         const t = (packetPhaseRef.current + i / PACKET_COUNT) % 1;
         pos.lerpVectors(repeaterFeed, rxTip, t);
@@ -446,201 +403,137 @@ export function TerrainRepeaterLink({
 
   return (
     <group>
-      {/* GPU-Deformed Hillshaded Topographic Terrain */}
+      {/* GPU-Deformed Hillshaded Topographic Island fading cleanly into page */}
       <mesh geometry={terrainGeometry}>
         <shaderMaterial
           ref={terrainMatRef}
           vertexShader={TERRAIN_VERTEX_SHADER}
           fragmentShader={TERRAIN_FRAGMENT_SHADER}
           uniforms={terrainUniforms}
+          transparent
         />
       </mesh>
 
-      {/* Direct blocked LOS chord passing through mountain mass */}
+      {/* Direct blocked ray line across valley */}
       <primitive object={directBlockedLine} />
 
       {/* Hilltop Repeater Station */}
-      <group position={[0, summitY, 0]}>
-        {/* Foundation concrete pad */}
-        <mesh position={[0, 0.08, 0]}>
-          <boxGeometry args={[2.35, 0.16, 1.65]} />
-          <meshStandardMaterial color={palette.repeaterPad} roughness={0.86} />
-        </mesh>
+      <RepeaterSummitModel
+        position={[0, summitY, 0]}
+        palette={palette}
+        isTransmitting={isTransmitting && linkMode === 'repeater'}
+        isPaused={isPaused}
+        prefersReducedMotion={prefersReducedMotion}
+        activeState={
+          linkMode === 'repeater' && isTransmitting ? 'both' : 'idle'
+        }
+      />
 
-        {/* Equipment shelter & roof trim cap */}
-        <mesh position={[-0.55, 0.46, 0]}>
-          <boxGeometry args={[0.92, 0.66, 0.78]} />
-          <meshStandardMaterial
-            color={palette.repeaterShelter}
-            roughness={0.52}
-            metalness={0.28}
-          />
-        </mesh>
-        <mesh position={[-0.55, 0.81, 0]}>
-          <boxGeometry args={[0.98, 0.05, 0.84]} />
-          <meshStandardMaterial
-            color={palette.repeaterTrim}
-            roughness={0.35}
-            metalness={0.62}
-          />
-        </mesh>
-        <mesh position={[-0.08, 0.48, 0.14]}>
-          <boxGeometry args={[0.04, 0.36, 0.28]} />
-          <meshStandardMaterial
-            color={palette.rxAccent}
-            emissive={palette.rxAccent}
-            emissiveIntensity={isTransmitting ? 0.55 : 0.15}
-          />
-        </mesh>
-
-        {/* Exterior cavity duplexer rack (6 tuned copper resonators) */}
-        <mesh position={[-0.55, 0.46, 0.44]}>
-          <boxGeometry args={[0.74, 0.42, 0.08]} />
-          <meshStandardMaterial
-            color={palette.repeaterRack}
-            roughness={0.65}
-            metalness={0.38}
-          />
-        </mesh>
-        {[-0.25, -0.15, -0.05, 0.05, 0.15, 0.25].map((cx, idx) => (
-          <mesh key={idx} position={[-0.55 + cx, 0.46, 0.5]}>
-            <cylinderGeometry args={[0.036, 0.036, 0.34, 14]} />
+      {/* Optional compact TX/RX markers when HandheldTransceivers are not mounted */}
+      {!showRadios && (
+        <>
+          <mesh position={[TX_POSITION[0] + 0.27, TX_POSITION[1] + 1.0, 0]}>
+            <cylinderGeometry args={[0.04, 0.06, 2.0, 12]} />
+            <meshStandardMaterial color={palette.chassisBody} />
+          </mesh>
+          <mesh position={txTip}>
+            <sphereGeometry args={[0.11, 14, 14]} />
             <meshStandardMaterial
-              color={palette.repeaterCavity}
-              roughness={0.26}
-              metalness={0.82}
+              color={palette.txAccent}
+              emissive={palette.txAccent}
+              emissiveIntensity={0.8}
             />
           </mesh>
-        ))}
+        </>
+      )}
 
-        {/* Angled photovoltaic solar panel array */}
-        <group position={[-0.55, 0.94, -0.12]} rotation={[0.42, 0, 0]}>
-          <mesh>
-            <boxGeometry args={[0.84, 0.04, 0.52]} />
-            <meshStandardMaterial
-              color={palette.repeaterMast}
-              roughness={0.32}
-              metalness={0.72}
+      {/* Repeater Uplink & Downlink Beams */}
+      {linkMode === 'repeater' && (
+        <>
+          <group position={uplinkSeg.mid} quaternion={uplinkSeg.quatY}>
+            <mesh>
+              <cylinderGeometry
+                args={[0.024, 0.024, uplinkSeg.length, 10, 1]}
+              />
+              <meshBasicMaterial
+                color={palette.txAccent}
+                transparent
+                opacity={isTransmitting ? 0.9 : 0.28}
+              />
+            </mesh>
+            <mesh>
+              <cylinderGeometry
+                args={[0.058, 0.058, uplinkSeg.length, 10, 1]}
+              />
+              <meshBasicMaterial
+                color={palette.txAccent}
+                transparent
+                opacity={isTransmitting ? 0.22 : 0.05}
+                depthWrite={false}
+              />
+            </mesh>
+          </group>
+
+          <group position={downlinkSeg.mid} quaternion={downlinkSeg.quatY}>
+            <mesh>
+              <cylinderGeometry
+                args={[0.024, 0.024, downlinkSeg.length, 10, 1]}
+              />
+              <meshBasicMaterial
+                color={palette.rxAccent}
+                transparent
+                opacity={
+                  isTransmitting && linkBudget.squelchOpen ? 0.9 : 0.25
+                }
+              />
+            </mesh>
+            <mesh>
+              <cylinderGeometry
+                args={[0.058, 0.058, downlinkSeg.length, 10, 1]}
+              />
+              <meshBasicMaterial
+                color={palette.rxAccent}
+                transparent
+                opacity={
+                  isTransmitting && linkBudget.squelchOpen ? 0.22 : 0.05
+                }
+                depthWrite={false}
+              />
+            </mesh>
+          </group>
+        </>
+      )}
+
+      {/* Blocked Direct Simplex Ray crashing into mountain spur */}
+      {linkMode === 'simplex' && (
+        <group>
+          <group
+            position={simplexBlockedSeg.mid}
+            quaternion={simplexBlockedSeg.quatY}
+          >
+            <mesh>
+              <cylinderGeometry
+                args={[0.032, 0.032, simplexBlockedSeg.length, 10, 1]}
+              />
+              <meshBasicMaterial
+                color={palette.obstructedAccent}
+                transparent
+                opacity={isTransmitting ? 0.92 : 0.35}
+              />
+            </mesh>
+          </group>
+          <mesh position={mountainHitPoint}>
+            <sphereGeometry args={[0.24, 16, 16]} />
+            <meshBasicMaterial
+              color={palette.obstructedAccent}
+              transparent
+              opacity={isTransmitting ? 0.85 : 0.35}
             />
-          </mesh>
-          <mesh position={[0, 0.025, 0]}>
-            <boxGeometry args={[0.78, 0.015, 0.46]} />
-            <meshStandardMaterial color="#162844" roughness={0.22} metalness={0.45} />
           </mesh>
         </group>
+      )}
 
-        {/* Open-frame lattice mast legs */}
-        {MAST_LEGS.map(([lx, lz], idx) => (
-          <mesh key={idx} position={[0.3 + lx * 0.65, 1.82, lz * 0.65]}>
-            <cylinderGeometry args={[0.02, 0.032, 3.45, 8]} />
-            <meshStandardMaterial
-              color={palette.repeaterMast}
-              metalness={0.64}
-              roughness={0.32}
-            />
-          </mesh>
-        ))}
-
-        {/* Horizontal mast collars */}
-        {[0.8, 1.65, 2.5, 3.3].map((ringY) => (
-          <mesh key={ringY} position={[0.3, ringY, 0]}>
-            <boxGeometry args={[0.34, 0.035, 0.34]} />
-            <meshStandardMaterial
-              color={palette.repeaterTrim}
-              metalness={0.55}
-              roughness={0.38}
-            />
-          </mesh>
-        ))}
-
-        {/* Diagonal lattice cross-bracing struts */}
-        {mastBracing.map((strut, idx) => (
-          <mesh
-            key={idx}
-            position={strut.mid}
-            quaternion={strut.quatY}
-          >
-            <cylinderGeometry args={[0.008, 0.008, strut.length, 6]} />
-            <meshStandardMaterial
-              color={palette.repeaterTrim}
-              metalness={0.6}
-              roughness={0.36}
-            />
-          </mesh>
-        ))}
-
-        {/* Vertical coaxial feedline from shelter to collinear feedpoint */}
-        <mesh position={[0.16, 1.98, 0.04]}>
-          <cylinderGeometry args={[0.013, 0.013, 2.96, 8]} />
-          <meshStandardMaterial
-            color={palette.chassisGrip}
-            roughness={0.6}
-            metalness={0.25}
-          />
-        </mesh>
-
-        {/* Collinear vertical radome & status beacon */}
-        <mesh position={[0.3, 3.66, 0]}>
-          <cylinderGeometry args={[0.028, 0.038, 0.96, 12]} />
-          <meshStandardMaterial
-            color={palette.repeaterRadome}
-            metalness={0.52}
-            roughness={0.24}
-          />
-        </mesh>
-        <mesh position={[0.3, 4.18, 0]}>
-          <sphereGeometry args={[0.06, 12, 12]} />
-          <meshStandardMaterial
-            ref={beaconMatRef}
-            color={palette.txAccent}
-            emissive={palette.txAccent}
-            emissiveIntensity={1.25}
-          />
-        </mesh>
-      </group>
-
-      {/* Volumetric Uplink & Downlink RF Beams */}
-      <group position={uplinkSeg.mid} quaternion={uplinkSeg.quatY}>
-        <mesh>
-          <cylinderGeometry args={[0.021, 0.021, uplinkSeg.length, 10, 1]} />
-          <meshBasicMaterial
-            color={palette.txAccent}
-            transparent
-            opacity={isTransmitting ? 0.92 : 0.32}
-          />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.052, 0.052, uplinkSeg.length, 10, 1]} />
-          <meshBasicMaterial
-            color={palette.txAccent}
-            transparent
-            opacity={isTransmitting ? 0.2 : 0.06}
-            depthWrite={false}
-          />
-        </mesh>
-      </group>
-
-      <group position={downlinkSeg.mid} quaternion={downlinkSeg.quatY}>
-        <mesh>
-          <cylinderGeometry args={[0.021, 0.021, downlinkSeg.length, 10, 1]} />
-          <meshBasicMaterial
-            color={palette.rxAccent}
-            transparent
-            opacity={isTransmitting && linkBudget.squelchOpen ? 0.92 : 0.28}
-          />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.052, 0.052, downlinkSeg.length, 10, 1]} />
-          <meshBasicMaterial
-            color={palette.rxAccent}
-            transparent
-            opacity={isTransmitting && linkBudget.squelchOpen ? 0.2 : 0.05}
-            depthWrite={false}
-          />
-        </mesh>
-      </group>
-
-      {/* Oriented Instanced RF Pulse Capsules */}
+      {/* Instanced Pulse Capsules */}
       <instancedMesh
         ref={uplinkPacketsRef}
         args={[undefined, undefined, PACKET_COUNT]}
@@ -657,23 +550,25 @@ export function TerrainRepeaterLink({
         <meshBasicMaterial color={palette.rxAccent} />
       </instancedMesh>
 
-      {/* 1st Fresnel Zone Clearance Ellipsoid (Custom GLSL Shader) */}
-      <mesh
-        position={uplinkSeg.mid}
-        quaternion={uplinkSeg.quatX}
-        scale={[uplinkSeg.length * 0.49, fresnelRadius, fresnelRadius]}
-      >
-        <sphereGeometry args={[1, 36, 20]} />
-        <shaderMaterial
-          ref={fresnelMatRef}
-          vertexShader={FRESNEL_VERTEX_SHADER}
-          fragmentShader={FRESNEL_FRAGMENT_SHADER}
-          uniforms={fresnelUniforms}
-          transparent
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      {/* 1st Fresnel Zone Clearance Ellipsoid */}
+      {showFresnelEllipsoid && (
+        <mesh
+          position={uplinkSeg.mid}
+          quaternion={uplinkSeg.quatX}
+          scale={[uplinkSeg.length * 0.49, fresnelRadius, fresnelRadius]}
+        >
+          <sphereGeometry args={[1, 36, 20]} />
+          <shaderMaterial
+            ref={fresnelMatRef}
+            vertexShader={FRESNEL_VERTEX_SHADER}
+            fragmentShader={FRESNEL_FRAGMENT_SHADER}
+            uniforms={fresnelUniforms}
+            transparent
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
     </group>
   );
 }

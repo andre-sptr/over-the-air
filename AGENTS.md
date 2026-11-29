@@ -1,7 +1,7 @@
 # Over the Air (`over-the-air`)
 
 ## Architecture & Runtime
-- Static single-page 3D scrollytelling experience built with Vite, React 19, TypeScript, Tailwind CSS v4, and React Three Fiber for `https://radio.andresptr.site`.
+- Static single-page interactive editorial RF explainer with 7 frameless inline 2D/3D simulations built with Vite 8, React 19, TypeScript, Tailwind CSS v4, and React Three Fiber for `https://radio.andresptr.site`.
 - Static build outputs to `dist/` and is intended for OpenResty serving at `/opt/1panel/apps/openresty/openresty/www/sites/radio.andresptr.site/index`.
 
 ## Verification Commands

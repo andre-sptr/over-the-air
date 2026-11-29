@@ -1,113 +1,157 @@
-export type ChapterLayoutAlign = 'hero' | 'left' | 'right' | 'bottom-wide';
+export interface ChapterDeepDive {
+  question: string;
+  paragraphs: string[];
+}
 
 export interface StoryChapter {
   id: string;
   indexLabel: string;
   navLabel: string;
-  kicker: string;
+  shortSummary: string;
   title: string;
+  tldr: string;
   paragraphs: string[];
-  engineeringNote: string;
-  layoutAlign: ChapterLayoutAlign;
-  cameraPos: [number, number, number];
-  cameraTarget: [number, number, number];
+  bridgeParagraph: string;
+  deepDive?: ChapterDeepDive;
 }
+
+export const ESSAY_OPENING = {
+  title: 'How Does a Handheld Radio Reach Across a Mountain?',
+  subtitle:
+    'From a thumb pressing Push-to-Talk, through radio waves and mountain ridges, to a hilltop repeater bringing voice home.',
+  bylineName: 'Andre Saputra',
+  bylineMeta: 'Interactive RF Walkthrough · 7 live simulations',
+  roadmapLead:
+    'Part of Over the Air, an interactive 3D guide tracing how everyday two-way radios (HTs) turn speech into electromagnetic waves and cross terrain that blocks direct signals.',
+  roadmapMeta: [
+    '6 interactive chapters',
+    'Procedural 3D + 2D scopes',
+    'ITU-R P.526 diffraction',
+    'Optional Web Audio cues',
+  ],
+  introParagraphs: [
+    'If you have ever keyed up a handheld walkie-talkie on a hike, in a busy city, or on an engineering site, you have probably wondered how a pocket-sized plastic box with a stubby rubber whip can throw a human voice miles across hills and valleys with zero cell towers or internet routing.',
+    'The secret is a quiet chain of physics and clever radio plumbing. Every call begins with electromagnetic waves traveling at the speed of light, shapes itself onto a resonant antenna, bends around terrain obstacles, and often leans on a tall repeater perched on the highest summit nearby.',
+  ],
+  rulerSectionTitle: 'The speed of a call',
+  rulerParagraphs: [
+    'Every radio transmission races outward at the speed of light. Across a 10 kilometer valley between a hiker and a hilltop tower, a radio pulse finishes the entire trip in roughly 33 microseconds: faster than a camera shutter click, and more than ten thousand times faster than a blink.',
+  ],
+  rulerBridge:
+    'Travel time is almost instant. The real challenge is getting a fragile voice signal out of a handheld radio and past the terrain in the first place.',
+} as const;
 
 export const STORY_CHAPTERS: readonly StoryChapter[] = [
   {
     id: 'key-up',
     indexLabel: '01',
     navLabel: 'Key-Up',
-    kicker: 'Chapter 01: Push-to-Talk Activation',
-    title: 'From Key-Up to Distant Voice',
+    shortSummary: 'Push-to-Talk, half-duplex switching, and PLL carrier lock',
+    title: 'The Push-to-Talk switch',
+    tldr: 'A handheld radio shares one antenna for talking and listening. Pressing Push-to-Talk flips internal RF switches, locks a synthesizer onto your channel, and energizes the power amplifier.',
     paragraphs: [
-      'A radio call begins the moment a thumb presses the side Push-to-Talk switch. Inside the handheld chassis, a solid-state RF switch disconnects the speaker path, biases the power amplifier, and opens the microphone preamplifier.',
-      'Before any syllable leaves the case, a phase-locked synthesizer stabilizes on the selected carrier frequency so adjacent channels stay clear.',
+      'Unlike a phone call where both sides speak and hear simultaneously, a classic handheld transceiver (HT) operates in half-duplex. One antenna, one chassis, and one precious frequency channel take turns between listening and transmitting.',
+      'The instant your thumb presses the side Push-to-Talk (PTT) switch, a solid-state RF switch disconnects the sensitive receiver front end, biases the power amplifier up to 0.5 W or 5 W, and opens the microphone preamp. Before a single syllable leaves the case, a phase-locked loop (PLL) synthesizer stabilizes on the exact carrier frequency so neighboring channels stay clean.',
     ],
-    engineeringNote:
-      'Press Release PTT or Key Up Radio to switch transmitter state, or pick a band below to watch the LCD and quarter-wave whip respond.',
-    layoutAlign: 'hero',
-    cameraPos: [-11.8, 2.25, 4.9],
-    cameraTarget: [-9.85, 1.28, 0],
+    bridgeParagraph:
+      'Now the radio has a crisp, steady RF carrier locked on channel. Next, it needs a way to carve your voice onto that invisible wave.',
   },
   {
     id: 'modulation',
     indexLabel: '02',
     navLabel: 'Modulation',
-    kicker: 'Chapter 02: Baseband onto Carrier',
-    title: 'Riding the Carrier Wave',
+    shortSummary: 'Encoding 300 to 3,000 Hz voice onto an FM carrier wave',
+    title: 'Riding the carrier wave',
+    tldr: 'Human voice sits way too low in frequency to leave a pocket antenna. Frequency Modulation (FM) keeps signal amplitude steady while squeezing and stretching the carrier wave in step with your speech.',
     paragraphs: [
-      'Human speech occupies 300 Hz to 3,000 Hz, far too low in frequency to radiate efficiently from a pocket whip. The baseband signal drives a voltage-controlled oscillator that shifts the RF carrier back and forth in step with voice amplitude.',
-      'In FM voice radio, carrier amplitude stays constant while instantaneous frequency density encodes every consonant against background noise.',
+      'Human speech occupies roughly 300 Hz to 3,000 Hz. Attempting to radiate a 1 kHz wave directly would require an antenna dozens of kilometers tall. Instead, the radio generates a much faster VHF or UHF carrier wave (hundreds of millions of cycles per second) and uses it as a high-speed vehicle for your voice.',
+      'In FM voice radio, the height (amplitude) of the carrier stays rock solid at full power. A voltage-controlled oscillator nudges the instantaneous frequency slightly higher on positive voice peaks and slightly lower on troughs, packing every consonant cleanly above static.',
     ],
-    engineeringNote:
-      'Compare the two ribbons: slow teal speech waves compress and stretch the faster cobalt RF carrier below them.',
-    layoutAlign: 'left',
-    cameraPos: [-5.8, 2.85, 6.2],
-    cameraTarget: [-6.8, 2.45, 0],
+    deepDive: {
+      question: 'Why FM instead of AM for handheld radios?',
+      paragraphs: [
+        'Amplitude Modulation (AM) encodes audio by varying wave height, which means lightning, motor sparks, and fading terrain bumps directly distort the audio you hear. FM keeps amplitude constant and ignores most noise spikes through a limiter stage inside the receiver.',
+        'At VHF and UHF frequencies (146 MHz and 433 MHz), there is plenty of spectrum room for +/-5 kHz narrowband FM deviation, giving crisp voice clarity even when walking past power lines or moving cars.',
+      ],
+    },
+    bridgeParagraph:
+      'Once your speech is encoded as rapid frequency swings, the amplified RF current travels up the coaxial feedline toward the whip antenna.',
   },
   {
     id: 'radiation',
     indexLabel: '03',
-    navLabel: 'Radiation',
-    kicker: 'Chapter 03: Antenna Coupling',
-    title: 'Leaving the Wire',
+    navLabel: 'Antenna',
+    shortSummary: 'Quarter-wave resonance and the horizontal radiation doughnut',
+    title: 'Leaving the wire',
+    tldr: 'A quarter-wave whip antenna turns alternating board current into coupled electric and magnetic fields. Energy radiates strongest toward the horizon in a flattened torus, leaving a quiet cone directly overhead.',
     paragraphs: [
-      'A 50-ohm matching network guides amplified RF currents from the board into the vertical quarter-wave whip. Standing current peaks near the feedpoint base while voltage peaks at the tip, launching coupled electric and magnetic fields.',
-      'Energy radiates strongest toward the horizon in a flattened torus, leaving a quiet radiation null directly above the tip.',
+      'A 50-ohm matching network guides amplified RF power out of the transceiver board into the vertical whip. When the whip measures one-quarter of the signal wavelength, standing current peaks right at the metal base while voltage peaks at the flexible tip, launching electromagnetic waves efficiently into free air.',
+      'Higher frequencies pack tighter wavelengths, so a 2.4 GHz stub needs only 3.1 cm to resonate, whereas a 146 MHz VHF quarter-wave whip stretches over half a meter. Because the current oscillates vertically along the rod, energy launches outward toward the horizon rather than straight up.',
     ],
-    engineeringNote:
-      'Switch between 146 MHz, 433 MHz, and 2.4 GHz to compare physical whip length against wavelength.',
-    layoutAlign: 'right',
-    cameraPos: [-8.4, 4.35, 7.2],
-    cameraTarget: [-7.7, 2.55, 0],
+    deepDive: {
+      question: 'Why is there a dead zone directly above the whip?',
+      paragraphs: [
+        'A vertical dipole or quarter-wave whip pushes electrons up and down along a single vertical axis. From straight overhead (the 90 degree zenith axis), that vertical oscillation appears foreshortened to zero, so no transverse electromagnetic field can detach along the wire axis.',
+        'In practice, tilting a handheld radio sideways by 45 degrees points that radiation null straight toward a distant station on the horizon, dropping signal strength immediately. Holding the whip upright keeps the main lobe aimed across the landscape.',
+      ],
+    },
+    bridgeParagraph:
+      'Radiating cleanly into open air is only half the battle. Out in real valleys, hills and ridges soon step right into the beam.',
   },
   {
     id: 'propagation',
     indexLabel: '04',
-    navLabel: 'Propagation',
-    kicker: 'Chapter 04: Terrain and Clearance',
-    title: 'Line of Sight and the Fresnel Zone',
+    navLabel: 'Fresnel',
+    shortSummary: 'First Fresnel zone clearance and ITU-R P.526 diffraction',
+    title: 'The mountain in the way',
+    tldr: 'Radio energy does not travel along a razor-thin laser line; it fills a football-shaped volume called the first Fresnel zone. When a ridge intrudes into that volume, diffraction steals signal strength fast.',
     paragraphs: [
-      'Radio waves do not travel along an infinitely thin geometric ray. Most forward energy occupies an elongated ellipsoid volume around the direct path called the first Fresnel zone.',
-      'When a terrain ridge intrudes into more than forty percent of that radius, knife-edge diffraction scatters energy and drops the received signal well below free-space predictions.',
+      'Even if you can visually spot a distant mast over a hill, your radio link may still struggle. Most forward RF energy travels inside an elongated 3D ellipsoid surrounding the direct ray, known as the first Fresnel zone.',
+      'Radio engineers aim to keep at least 60 percent of that first Fresnel radius clear of terrain, treetops, and rooftops. As soon as a central mountain spur rises into the ellipsoid, knife-edge diffraction scatters energy away from the receiver and drives path loss far above free-space predictions.',
     ],
-    engineeringNote:
-      'Adjust span distance and central ridge height below to inspect ITU-R P.526 diffraction loss in both 2D and 3D.',
-    layoutAlign: 'bottom-wide',
-    cameraPos: [-2.8, 4.1, 18.5],
-    cameraTarget: [-2.2, -0.7, 0],
+    deepDive: {
+      question: 'The math behind Fresnel zones and ITU-R P.526 diffraction',
+      paragraphs: [
+        'At a midpoint splitting a link into distances d1 and d2 (in kilometers) at frequency f (in GHz), the first Fresnel zone radius r1 in meters is r1 = 17.32 * sqrt((d1 * d2) / (f * (d1 + d2))). Lower VHF bands have much fatter Fresnel zones (over 71 m wide at 10 km) than 2.4 GHz microwave links (17.5 m).',
+        'When an obstacle rises by height h relative to the direct ray, ITU-R P.526 computes the dimensionless Fresnel-Kirchhoff parameter v = h * sqrt(2 * (d1 + d2) / (lambda * d1 * d2)). Above v = -0.78, single knife-edge diffraction loss climbs rapidly past 6 dB at grazing incidence (v = 0) and beyond 20 dB deep in the shadow zone.',
+      ],
+    },
+    bridgeParagraph:
+      'When an entire mountain sits squarely between two valleys, no amount of extra handheld power can push a direct path through solid granite. Instead, operators aim upward toward a shared relay on the peak.',
   },
   {
     id: 'repeater',
     indexLabel: '05',
     navLabel: 'Repeater',
-    kicker: 'Chapter 05: Hilltop Relay',
-    title: 'The Hilltop Repeater',
+    shortSummary: 'Summit elevation, duplex split, and 6-cavity duplexer isolation',
+    title: 'The hilltop repeater',
+    tldr: 'A hilltop repeater listens on one frequency and simultaneously retransmits on a nearby offset frequency, using tuned copper cavity filters so a single mast never deafens itself.',
     paragraphs: [
-      'Handheld radios separated by a steep mountain rely on an elevated repeater perched on the summit. Inside the weatherproof shelter, tuned cavity filters in a duplexer isolate weak incoming uplink signals from strong outgoing transmissions on the same mast.',
-      'Elevating the shared collinear antenna above valley clutter allows a 5-watt handheld to reach listeners across the far ridge.',
+      'Perched atop the highest ridge overlooking both valleys, a repeater gains clean line-of-sight where pocket radios at ground level cannot. Inside its weatherproof shelter, an automatic receiver picks up your weak 5 W uplink signal, cleans up the audio, and hands it straight to a high-gain transmitter feeding a tall collinear mast antenna.',
+      'To prevent its own strong transmission from blinding its sensitive receiver milliseconds later, the repeater listens and talks on two different frequencies separated by a standard duplex split (-600 kHz on 2m VHF, +5.0 MHz on 70cm UHF).',
     ],
-    engineeringNote:
-      'Notice the six cavity resonators routing the cobalt uplink onto the offset teal downlink.',
-    layoutAlign: 'left',
-    cameraPos: [0.6, 4.4, 8.6],
-    cameraTarget: [-1.15, 3.85, 0],
+    deepDive: {
+      question: 'How can one antenna listen and transmit at the same time?',
+      paragraphs: [
+        'Look at the six copper cylinders mounted on the repeater rack: that bank is a cavity duplexer. Each cylindrical resonator acts like an ultra-sharp acoustic tuning fork for radio waves, tuned precisely with a threaded plunger.',
+        'Three cavities pass only the uplink receive frequency while rejecting the transmitter frequency by 70 to 90 dB; the other three route outgoing transmitter energy straight up the coaxial feedline while blocking it from leaking back into the receiver.',
+      ],
+    },
+    bridgeParagraph:
+      'From the summit mast, the clean re-broadcast sweeps effortlessly down into the far valley, straight toward a waiting listener.',
   },
   {
     id: 'reception',
     indexLabel: '06',
-    navLabel: 'Reception',
-    kicker: 'Chapter 06: Demodulation',
-    title: 'Back to Voice',
+    navLabel: 'Link',
+    shortSummary: 'Direct simplex vs. repeater relay, squelch gate, and S-meter',
+    title: 'Back to voice: Simplex vs. Repeater',
+    tldr: 'Direct handheld-to-handheld simplex slams into the mountain and leaves the far receiver silent. Routing over the hilltop repeater lifts received power well above the -120 dBm squelch threshold, opening clear audio.',
     paragraphs: [
-      'Down in the distant valley, microvolts of induced RF energy enter the receiving whip, pass tight bandpass filtering, and open the squelch gate once signal power clears the -120 dBm threshold.',
-      'A frequency discriminator converts carrier deviations back into audio voltage, driving the front speaker grille.',
+      'Down in the eastern valley, microvolts of induced RF current enter the receiving whip, pass tight bandpass filters, and face a critical gatekeeper called squelch. Without a valid carrier clearing roughly -120 dBm, the squelch circuit keeps the speaker completely mute so you do not listen to endless static hiss.',
+      'Once the repeater signal crosses that threshold, an FM discriminator turns instantaneous frequency swings back into voice voltage and drives the speaker grille. Compare both paths below to see why a single hilltop station multiplies handheld range across rugged terrain.',
     ],
-    engineeringNote:
-      'Ready to model SRTM elevation profiles and multi-hop links on real maps? Open LinkSight RF below.',
-    layoutAlign: 'right',
-    cameraPos: [12.4, 2.35, 5.4],
-    cameraTarget: [11.2, 1.35, 0],
+    bridgeParagraph:
+      'Every time an HT keys up cleanly across a mountain range, speed-of-light carrier lock, frequency modulation, quarter-wave resonance, Fresnel clearance, and duplex cavity filtering all worked together in less than a blink.',
   },
 ] as const;

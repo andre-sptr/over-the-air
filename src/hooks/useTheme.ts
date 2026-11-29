@@ -18,22 +18,14 @@ function readStoredOverride(): ThemeOverride {
   }
 }
 
-function readSystemTheme(): ResolvedTheme {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  ) {
-    return 'dark';
+function syncDocumentMeta(resolvedTheme: ResolvedTheme): void {
+  if (typeof document === 'undefined') {
+    return;
   }
-  return 'light';
-}
 
-function syncDocumentMeta(
-  override: ThemeOverride,
-  resolvedTheme: ResolvedTheme,
-): void {
-  if (typeof document === 'undefined' || !document.head) {
+  document.documentElement.dataset.theme = resolvedTheme;
+
+  if (!document.head) {
     return;
   }
 
@@ -45,75 +37,43 @@ function syncDocumentMeta(
     colorSchemeMeta.name = 'color-scheme';
     document.head.appendChild(colorSchemeMeta);
   }
-  colorSchemeMeta.content = override ?? 'light dark';
+  colorSchemeMeta.content = resolvedTheme;
 
-  const lightThemeMeta = document.head.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"][data-scheme="light"], meta[name="theme-color"][media*="light"]',
+  const themedMetas = document.head.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]',
   );
-  const darkThemeMeta = document.head.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"][data-scheme="dark"], meta[name="theme-color"][media*="dark"]',
-  );
-
-  if (lightThemeMeta && darkThemeMeta) {
-    lightThemeMeta.dataset.scheme = 'light';
-    darkThemeMeta.dataset.scheme = 'dark';
-    if (override === 'light') {
-      lightThemeMeta.media = 'all';
-      darkThemeMeta.media = 'not all';
-    } else if (override === 'dark') {
-      lightThemeMeta.media = 'not all';
-      darkThemeMeta.media = 'all';
-    } else {
-      lightThemeMeta.media = '(prefers-color-scheme: light)';
-      darkThemeMeta.media = '(prefers-color-scheme: dark)';
-    }
+  if (themedMetas.length > 0) {
+    themedMetas.forEach((meta, idx) => {
+      if (idx === 0) {
+        meta.removeAttribute('media');
+        meta.content = THEME_META_COLORS[resolvedTheme];
+      } else {
+        meta.remove();
+      }
+    });
     return;
   }
 
-  let singleThemeMeta = document.head.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"]',
-  );
-  if (!singleThemeMeta) {
-    singleThemeMeta = document.createElement('meta');
-    singleThemeMeta.name = 'theme-color';
-    document.head.appendChild(singleThemeMeta);
-  }
+  const singleThemeMeta = document.createElement('meta');
+  singleThemeMeta.name = 'theme-color';
   singleThemeMeta.content = THEME_META_COLORS[resolvedTheme];
+  document.head.appendChild(singleThemeMeta);
 }
 
+/**
+ * Light-first editorial theme hook. Defaults cleanly to Light paper unless
+ * the visitor explicitly switches to Dark mode via toggle or shortcut D.
+ */
 export function useTheme() {
   const [override, setOverride] = useState<ThemeOverride>(() =>
     readStoredOverride(),
   );
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    readSystemTheme(),
-  );
 
-  const resolvedTheme: ResolvedTheme = override ?? systemTheme;
+  const resolvedTheme: ResolvedTheme = override === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
-    syncDocumentMeta(override, resolvedTheme);
-  }, [override, resolvedTheme]);
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      typeof window.matchMedia !== 'function'
-    ) {
-      return;
-    }
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      // Update tracked OS scheme only; never erase an explicit stored override.
-      setSystemTheme(event.matches ? 'dark' : 'light');
-    };
-
-    mediaQuery.addEventListener('change', handleMediaChange);
-    return () => {
-      mediaQuery.removeEventListener('change', handleMediaChange);
-    };
-  }, []);
+    syncDocumentMeta(resolvedTheme);
+  }, [resolvedTheme]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -132,10 +92,8 @@ export function useTheme() {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    const currentResolved: ResolvedTheme = override ?? systemTheme;
-    const target: ResolvedTheme = currentResolved === 'dark' ? 'light' : 'dark';
-
-    if (target === systemTheme) {
+    const next: ResolvedTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+    if (next === 'light') {
       try {
         window.localStorage.removeItem(THEME_STORAGE_KEY);
       } catch {
@@ -146,17 +104,16 @@ export function useTheme() {
     }
 
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, target);
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
     } catch {
       // Storage disabled; still apply session state
     }
-    setOverride(target);
-  }, [override, systemTheme]);
+    setOverride('dark');
+  }, [resolvedTheme]);
 
   return {
     resolvedTheme,
     override,
-    isFollowingSystem: override === null,
     toggleTheme,
   };
 }

@@ -1,26 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>Over the Air | How a Radio Signal Travels</title>
+    <title>Over the Air | How Handheld Radios &amp; Repeaters Work</title>
     <meta
       name="description"
-      content="An interactive 3D scrollytelling guide tracing a two-way radio signal from push-to-talk key-up through FM modulation, antenna radiation, ITU-R P.526 terrain diffraction, and hilltop repeater relay."
+      content="An interactive 3D and 2D editorial exploration of how a two-way handheld radio sends voice from push-to-talk key-up through FM modulation, quarter-wave radiation, Fresnel diffraction, and a hilltop cavity-duplexer repeater."
     />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B0F15" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#FFFFFF" />
     <script>
       try {
         var saved = localStorage.getItem('color-scheme');
-        var meta = document.querySelector('meta[name="color-scheme"]');
-        if (meta && (saved === 'light' || saved === 'dark')) {
-          meta.content = saved;
-        }
+        var theme = saved === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (schemeMeta) schemeMeta.content = theme;
+        if (themeMeta) themeMeta.content = theme === 'dark' ? '#0E1117' : '#FFFFFF';
       } catch (e) {}
     </script>
     <link rel="shortcut icon" href="/favicon.ico" />
@@ -40,10 +41,13 @@
     />
     <link rel="canonical" href="https://radio.andresptr.site/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Over the Air | How a Radio Signal Travels" />
+    <meta
+      property="og:title"
+      content="Over the Air | How Handheld Radios &amp; Repeaters Work"
+    />
     <meta
       property="og:description"
-      content="Follow a radio wave in 3D from handheld push-to-talk key-up across terrain ridges and a hilltop repeater to a distant receiver."
+      content="Follow a handheld radio call in 3D from Push-to-Talk key-up across mountain ridges and a hilltop repeater to a distant valley receiver."
     />
     <meta property="og:url" content="https://radio.andresptr.site/" />
     <meta property="og:image" content="https://radio.andresptr.site/og-cover.png" />
@@ -51,13 +55,16 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Over the Air interactive 3D RF scrollytelling showcase"
+      content="Over the Air interactive 3D RF editorial walkthrough"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Over the Air | How a Radio Signal Travels" />
+    <meta
+      name="twitter:title"
+      content="Over the Air | How Handheld Radios &amp; Repeaters Work"
+    />
     <meta
       name="twitter:description"
-      content="Interactive 3D RF propagation walkthrough with live ITU-R P.526 Fresnel diffraction lab and procedural Web Audio cues."
+      content="Interactive 3D editorial walkthrough explaining handheld transceivers, FM modulation, Fresnel diffraction, and hilltop repeaters."
     />
     <meta name="twitter:image" content="https://radio.andresptr.site/og-cover.png" />
   </head>

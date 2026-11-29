@@ -9,6 +9,8 @@ export const HANDHELD_GAIN_DBI = 2.15;
 export const REPEATER_GAIN_DBI = 6.0;
 export const FEEDLINE_LOSS_DB = 1.5;
 export const DUPLEXER_LOSS_DB = 2.0;
+export const DEFAULT_MOUNTAIN_OBSTRUCTION_METERS = 450;
+export const VALLEY_MOUNTAIN_BLOCKAGE_DB = 68;
 
 export const DEFAULT_LINK_PARAMS = {
   distanceKm: 10,
@@ -262,6 +264,85 @@ export function calculateLinkBudget(input: LinkBudgetInput): LinkBudgetResult {
     clearanceMeters,
     clearanceRatio,
     clearanceStatus,
+    fresnelV,
+    diffractionLossDb,
+    fsplDb,
+    totalPathLossDb,
+    txPowerDbm,
+    rxPowerDbm,
+    fadeMarginDb,
+    squelchOpen,
+    sMeter,
+  };
+}
+
+export interface DirectSimplexInput {
+  frequencyMHz: number;
+  distanceKm: number;
+  mountainHeightMeters?: number;
+  txPowerWatts: number;
+}
+
+/**
+ * Computes radio signal propagation time across a path in microseconds.
+ */
+export function calculateSignalTravelMicroseconds(distanceKm: number): number {
+  assertPositiveFinite(distanceKm, 'distanceKm');
+  return ((distanceKm * 1000) / SPEED_OF_LIGHT_M_S) * 1_000_000;
+}
+
+/**
+ * Evaluates unassisted handheld-to-handheld simplex across a steep mountain ridge
+ * without hilltop repeater gain. Combines ITU-R P.526 knife-edge diffraction with
+ * thick-ridge terrain mass & valley ground clutter attenuation.
+ */
+export function calculateDirectSimplexBudget(
+  input: DirectSimplexInput,
+): LinkBudgetResult {
+  const {
+    frequencyMHz,
+    distanceKm,
+    mountainHeightMeters = DEFAULT_MOUNTAIN_OBSTRUCTION_METERS,
+    txPowerWatts,
+  } = input;
+  assertPositiveFinite(distanceKm, 'distanceKm');
+  assertFinite(mountainHeightMeters, 'mountainHeightMeters');
+
+  const halfKm = distanceKm / 2;
+  const wavelengthMeters = calculateWavelengthMeters(frequencyMHz);
+  const quarterWaveMeters = wavelengthMeters / 4;
+  const fresnelMidMeters = calculateFirstFresnelRadiusMeters(
+    halfKm,
+    halfKm,
+    frequencyMHz,
+  );
+  const clearanceMeters = -mountainHeightMeters;
+  const clearanceRatio = clearanceMeters / fresnelMidMeters;
+
+  const fresnelV = calculateFresnelKirchhoffV(
+    mountainHeightMeters,
+    halfKm,
+    halfKm,
+    frequencyMHz,
+  );
+  const diffractionLossDb =
+    calculateKnifeEdgeDiffractionLossDb(fresnelV) + VALLEY_MOUNTAIN_BLOCKAGE_DB;
+  const fsplDb = calculateFreeSpacePathLossDb(distanceKm, frequencyMHz);
+  const totalPathLossDb = fsplDb + diffractionLossDb;
+  const txPowerDbm = wattsToDbm(txPowerWatts);
+  const rxPowerDbm =
+    txPowerDbm + HANDHELD_GAIN_DBI + HANDHELD_GAIN_DBI - totalPathLossDb;
+  const fadeMarginDb = rxPowerDbm - SQUELCH_THRESHOLD_DBM;
+  const squelchOpen = fadeMarginDb >= 0;
+  const sMeter = formatSMeter(rxPowerDbm);
+
+  return {
+    wavelengthMeters,
+    quarterWaveMeters,
+    fresnelMidMeters,
+    clearanceMeters,
+    clearanceRatio,
+    clearanceStatus: 'obstructed',
     fresnelV,
     diffractionLossDb,
     fsplDb,

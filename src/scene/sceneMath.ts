@@ -1,5 +1,6 @@
 export const TX_POSITION: [number, number, number] = [-9.0, 0.25, 0];
 export const RX_POSITION: [number, number, number] = [9.5, 0.25, 0];
+export const REPEATER_FEED_OFFSET: [number, number, number] = [0.3, 3.55, 0];
 
 export function getBaseRidgeHeight(x: number, z: number): number {
   const summitRidge =

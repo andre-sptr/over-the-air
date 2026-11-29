@@ -7,7 +7,9 @@ import {
   calculateFresnelKirchhoffV,
   calculateKnifeEdgeDiffractionLossDb,
   calculateLinkBudget,
+  calculateDirectSimplexBudget,
   calculateQuarterWaveMeters,
+  calculateSignalTravelMicroseconds,
   calculateWavelengthMeters,
   clamp01,
   formatFrequencyMHz,
@@ -142,5 +144,28 @@ describe('rfPhysics calculations', () => {
     expect(formatSMeter(-150).label).toBe('S0');
     expect(formatFrequencyMHz(146.52)).toBe('146.520 MHz');
     expect(formatFrequencyMHz(2437)).toBe('2.437 GHz');
+  });
+
+  it('computes speed-of-light RF transit time and blocked direct simplex vs repeater link', () => {
+    expect(calculateSignalTravelMicroseconds(10)).toBeCloseTo(33.36, 1);
+    expect(() => calculateSignalTravelMicroseconds(0)).toThrow(RangeError);
+
+    for (const band of Object.values(BANDS_BY_ID)) {
+      const direct = calculateDirectSimplexBudget({
+        frequencyMHz: band.frequencyMHz,
+        distanceKm: DEFAULT_LINK_PARAMS.distanceKm,
+        txPowerWatts: DEFAULT_LINK_PARAMS.txPowerWatts,
+      });
+      const viaRepeater = calculateLinkBudget({
+        frequencyMHz: band.frequencyMHz,
+        ...DEFAULT_LINK_PARAMS,
+      });
+
+      expect(direct.clearanceStatus).toBe('obstructed');
+      expect(direct.squelchOpen).toBe(false);
+      expect(direct.fadeMarginDb).toBeLessThan(0);
+      expect(viaRepeater.squelchOpen).toBe(true);
+      expect(viaRepeater.rxPowerDbm).toBeGreaterThan(direct.rxPowerDbm + 40);
+    }
   });
 });

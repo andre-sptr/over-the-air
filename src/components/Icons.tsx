@@ -103,3 +103,11 @@ export function ChevronDownIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M6.2 4l4 4-4 4" />
+    </svg>
+  );
+}

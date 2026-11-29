@@ -1,39 +1,32 @@
 # Design Direction: Over the Air
 
 ## Design Read
-Reading this as: Interactive 3D RF scrollytelling showcase for curious engineers, general readers, and portfolio reviewers, in a Precision Lab clean industrial instrument style, dial ENERGY 3 / RHYTHM 3 / MOTION 3.
+Reading this as: An interactive editorial RF explainer walking curious readers and engineers through how handheld radios (HTs) and hilltop repeaters work, modeled on single-column technical journalism (`perthirtysix.com/how-the-heck-does-gps-work`) with frameless inline 2D and 3D simulations.
 
-## Dials & Liveliness Levers
-- **ENERGY 3**: Full-viewport live procedural 3D radio scene with studio cyclorama lighting and Lightformer reflections, paired with interactive Push-to-Talk switching, live band presets, TX power toggle, ITU-R P.526 propagation lab, Inspect 3D orbit mode, Light/Dark theme switching, and opt-in procedural Web Audio cues.
-- **RHYTHM 3**: Distinct composition per chapter across all six chapters: open-frame hero masthead (Ch 01), left narrative + 2D FM oscilloscope (Ch 02), right narrative + 4-cell resonance readout (Ch 03), wide horizontal bottom propagation lab with sliders and elevation cross-section (Ch 04), left narrative + 3-stage duplexer frequency split (Ch 05), and right reception closing with S-meter, recovery actions, and collapsible engineering colophon (Ch 06).
-- **MOTION 3**: Continuous `CatmullRomCurve3` 3D camera spline rail, smooth GPU-deformed hillshaded terrain ridge lift, animated instanced RF pulse capsules, dipole GLSL radiation shells, native CSS Scroll-Driven progress hairline (`animation-timeline: scroll(root)`), and scroll-snap `<dialog>` drawer, paired with `Pause 3D` / `Resume 3D` and strict `prefers-reduced-motion` static fallbacks.
+## Architecture & Interactive Grammar
+- **Editorial Reading Column**: Centered single-column measure (`max-width: 640px`), generous vertical cadence, editorial drop cap on the opening paragraph, `#F9FAFB` `TL;DR` summary boxes, centered display math equations, and collapsible chevron deep-dive disclosures.
+- **Seven Inline Simulations**:
+  - **Intro (`SignalRulerFigure`)**: 2D high-DPI canvas showing speed-of-light RF transit (`c = 299,792,458 m/s`, `33.4 μs` across `10 km`) with `SEND SIGNAL`.
+  - **Chapter 01 (`HandheldFigure`)**: Frameless inline 3D handheld transceiver (`OrbitControls`, live OLED `CanvasTexture`, PTT microswitch animation, variable quarter-wave whip).
+  - **Chapter 02 (`ModulationScopeFigure`)**: 2D 60fps dual-channel FM oscilloscope with live voice pitch slider and carrier frequency compression.
+  - **Chapter 03 (`RadiationFigure`)**: Frameless inline 3D dipole torus radiation pattern (`RadiationField` GLSL shader + expanding equatorial rings) demonstrating the 90-degree zenith null.
+  - **Chapter 04 (`FresnelTerrainFigure`)**: Frameless inline 3D GPU-deformed terrain ridge + 1st Fresnel zone ellipsoid synced with a 2D elevation profile and ITU-R P.526 diffraction controls.
+  - **Chapter 05 (`RepeaterStationFigure`)**: Frameless inline 3D hilltop repeater station with 6 copper cavity duplexer resonators and an `INSPECT CAVITIES` camera zoom preset.
+  - **Chapter 06 (`EndToEndLinkFigure`)**: Complete valley-mountain-valley 3D diorama comparing `DIRECT SIMPLEX` (blocked red ray, `Squelch: CLOSED`) against `VIA REPEATER` (`Squelch: OPEN`, S-meter, live HT B acoustic rings).
+- **WebGL Safety (`InlineStage3D`)**: Transparent (`gl.alpha = true`) canvases gated by `IntersectionObserver` (`rootMargin: 360px 0px`) so at most 1 to 2 WebGL contexts stay active at once, backed by per-figure 2D SVG fallbacks.
 
-## Decision Log (R-31)
-- **Color Palette (Precision Lab: Studio Neutral, Cobalt Carrier, Spectrum Teal, & Status-Only Red/Amber)**:
-  - **Light Mode (Studio Instrument)**:
-    - Canvas `#F6F8FB`, solid panel `#FFFFFF`, elevated surface `#F1F5F9`, hairline border `#E2E8F0`.
-    - Primary ink `#0F172A` (`16.78:1` on `#F6F8FB`, `17.85:1` on `#FFFFFF`) and secondary ink `#475569` (`7.58:1` on `#FFFFFF`, `6.92:1` on `#F1F5F9`).
-    - Primary TX accent Cobalt Blue `#1D4ED8` (`6.70:1` on `#FFFFFF`, `6.12:1` on `#F1F5F9`, `#FFFFFF` ink on `#1D4ED8` `6.70:1`, hover `#1E40AF` `8.72:1`).
-    - Secondary RX signal Spectrum Teal `#0F766E` (`5.47:1` on `#FFFFFF`, `5.00:1` on `#F1F5F9`).
-    - Status tokens: Fresnel Marginal Amber `#B45309` (`5.02:1` on `#FFFFFF`, `4.58:1` on `#F1F5F9`) and LOS Obstructed Red `#B91C1C` (`6.47:1` on `#FFFFFF`, `5.91:1` on `#F1F5F9`), always paired with geometric icons and explicit text labels.
-    - Non-text control borders `#64748B` (`4.76:1` on `#FFFFFF`) and range slider track `#64748B` (`4.34:1` on `#F1F5F9`) exceed WCAG 3.0:1.
-  - **Dark Mode (Graphite Telemetry)**:
-    - Canvas `#0B0F15`, solid panel `#121822`, elevated surface `#1A2230`, hairline border `#222C3B`.
-    - Primary ink `#F1F5F9` (`17.53:1` on `#0B0F15`, `16.25:1` on `#121822`) and secondary ink `#94A3B8` (`6.94:1` on `#121822`, `6.23:1` on `#1A2230`).
-    - Primary TX accent Cobalt Sky `#60A5FA` (`7.00:1` on `#121822`, `6.28:1` on `#1A2230`, `#0B0F15` ink on `#60A5FA` `7.55:1`, hover `#93C5FD` `10.65:1`).
-    - Secondary RX signal Spectrum Teal `#2DD4BF` (`9.56:1` on `#121822`, `8.58:1` on `#1A2230`).
-    - Status tokens: Marginal `#FBBF24` (`10.67:1` on `#121822`) and Obstructed `#F87171` (`6.44:1` on `#121822`, `5.77:1` on `#1A2230`).
-    - Non-text control borders `#64748B` (`3.74:1` on `#121822`) and range slider track `#7B8FA8` (`4.82:1` on `#1A2230`) exceed WCAG 3.0:1.
+## Color & Typography Tokens
+- **Light Mode (Editorial Paper Default)**:
+  - Page Ground `#FFFFFF`, Surface Card `#F9FAFB`, Elevated `#F3F4F6`, Hairline Border `#E5E7EB`.
+  - Heading Ink `#111827`, Prose Ink `#374151`, Muted Ink `#6B7280`.
+  - Tinted Control Palette: TX/Uplink Blue `#1D4ED8` on `#EFF6FF` (`#BFDBFE`), RX/Repeater Emerald `#047857` on `#ECFDF5` (`#A7F3D0`), Marginal/Cavity Amber `#B45309` on `#FFFBEB` (`#FDE68A`), Obstructed/Simplex Red `#B91C1C` on `#FEF2F2` (`#FECACA`).
+- **Dark Mode (Optional via Header / Shortcut `D`)**:
+  - Page Ground `#0E1117`, Surface Card `#161B24`, Elevated `#1E2532`, Hairline Border `#262E3D`.
+  - Heading Ink `#F3F4F6`, Prose Ink `#D1D5DB`, Muted Ink `#9CA3AF`.
 - **Typography**:
-  - `Plus Jakarta Sans` (variable geometric sans) sets crisp modern-tech display headings (`<h1>`, `<h2>`) and the wordmark `"Over the Air"`.
-  - `IBM Plex Sans` sets readable narrative prose and controls at fluid `clamp()` sizes.
-  - `IBM Plex Mono` is restricted strictly to tabular RF numeric readouts (`tabular-nums`) and chapter indices (`01` to `06`).
-- **Surface Discipline, Shadows, & Radii**:
-  - Glassmorphism (`backdrop-filter: blur(14px)`) is strictly capped at two chrome surfaces: the sticky `.site-header` and the floating `.telemetry-dock`.
-  - Chapter cards (`.chapter-card`) sit cleanly as crisp solid `var(--bg-panel)` surfaces with `1px solid var(--border-subtle)`, subtle elevation shadow, and zero nested blur inside sub-panels (`.instrument-panel`, `.lab-diagram-box`, `.duplexer-node`, `.receiver-instrument`, `.architecture-details`).
-  - Controlled hardware radii (`6px` to `12px`) avoid uniform pill buttons across controls.
-- **Theme Switching & Anti-FOUC**:
-  - Defaults to device `prefers-color-scheme` (`<meta name="color-scheme" content="light dark">`), applies CSS `light-dark()` with explicit fallback selectors, and provides a persistent header Light/Dark toggle (`D` shortcut) that reverts to system tracking when toggled back to the OS preference.
+  - `Hanken Grotesk Variable` for display titles, section headings, navigation, and UI chrome.
+  - `Source Serif 4 Variable` (normal + italic) for long-form editorial prose and display math variables.
+  - `IBM Plex Mono` (`400/500/600`) for uppercase tinted simulation buttons, tabular RF telemetry, and equation constants.
 - **Copywriting & Iconography Discipline**:
-  - Zero em dashes anywhere in UI copy or documentation.
-  - Zero emojis in interactive UI; all header and status indicators use custom stroke-consistent inline SVG icons with accessible labels.
+  - Zero em dashes across UI copy and documentation.
+  - Zero emojis or Unicode symbol icons; all icons and disclosure chevrons use stroke-consistent inline SVG.

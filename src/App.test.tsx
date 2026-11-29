@@ -39,13 +39,14 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  document.documentElement.dataset.theme = 'light';
   document.head
     .querySelectorAll('meta[name="color-scheme"], meta[name="theme-color"]')
     .forEach((node) => node.remove());
 });
 
-describe('App interactive showcase', () => {
-  it('renders landmarks, single h1, and all six chapters cleanly', () => {
+describe('App editorial RF interactive essay', () => {
+  it('renders semantic landmarks, single h1, roadmap, and all chapters', () => {
     render(<App />);
 
     expect(screen.getByRole('banner')).toBeTruthy();
@@ -53,14 +54,15 @@ describe('App interactive showcase', () => {
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThanOrEqual(
-      5,
+      7,
     );
+    expect(screen.getAllByText('TL;DR')).toHaveLength(6);
   });
 
-  it('updates live physics readouts when switching to 2.4 GHz and toggling PTT', () => {
+  it('updates live physics readouts when switching band to 2.4 GHz and toggling PTT', () => {
     render(<App />);
 
-    const shfButtons = screen.getAllByRole('button', { name: '2.4 GHz' });
+    const shfButtons = screen.getAllByRole('button', { name: /2\.4 GHz/i });
     fireEvent.click(shfButtons[0]);
 
     expect(screen.getAllByText('3.1 cm').length).toBeGreaterThanOrEqual(1);
@@ -72,31 +74,39 @@ describe('App interactive showcase', () => {
     expect(
       screen.getAllByRole('button', { name: 'Key Up Radio' }).length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Standby').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Standby/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('updates Chapter 04 ITU-R P.526 diffraction status and discloses architecture notes', () => {
+  it('updates Chapter 04 ITU-R P.526 diffraction status and Chapter 06 Direct Simplex vs Via Repeater', () => {
     render(<App />);
 
     const ridgeSlider = screen.getByLabelText('Central Ridge Offset');
     fireEvent.change(ridgeSlider, { target: { value: '60' } });
-
     expect(screen.getByText('LOS Obstructed')).toBeTruthy();
+
+    const directBtn = screen.getByRole('button', { name: 'Direct Simplex' });
+    fireEvent.click(directBtn);
+    expect(screen.getByText('Squelch: CLOSED')).toBeTruthy();
+
+    const repeaterBtn = screen.getByRole('button', { name: 'Via Repeater' });
+    fireEvent.click(repeaterBtn);
+    expect(screen.getByText('Squelch: OPEN')).toBeTruthy();
 
     const summary = screen.getByText('Engineering Notes & Stack');
     fireEvent.click(summary);
     expect(
-      screen.getByText(/Procedural React Three Fiber with local Lightformer/i),
+      screen.getByText(/Procedural React Three Fiber inline stages/i),
     ).toBeTruthy();
   });
 
-  it('toggles Light/Dark theme via header control and keyboard shortcut D while reverting cleanly to system', () => {
+  it('defaults to light editorial theme and toggles cleanly to dark via header control and shortcut D', () => {
     render(<App />);
 
     const getMeta = () =>
       document.head.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
 
-    expect(getMeta()?.content).toBe('light dark');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(getMeta()?.content).toBe('light');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     const toDarkBtn = screen.getByRole('button', {
@@ -104,6 +114,7 @@ describe('App interactive showcase', () => {
     });
     fireEvent.click(toDarkBtn);
 
+    expect(document.documentElement.dataset.theme).toBe('dark');
     expect(getMeta()?.content).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
 
@@ -112,11 +123,12 @@ describe('App interactive showcase', () => {
     });
     fireEvent.click(toLightBtn);
 
-    expect(getMeta()?.content).toBe('light dark');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(getMeta()?.content).toBe('light');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     fireEvent.keyDown(window, { key: 'd' });
-    expect(getMeta()?.content).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(
       screen.getByRole('button', { name: 'Switch to light theme' }),

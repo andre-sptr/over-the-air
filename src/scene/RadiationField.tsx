@@ -10,6 +10,7 @@ interface RadiationFieldProps {
   isTransmitting: boolean;
   isPaused: boolean;
   prefersReducedMotion: boolean;
+  pulseTrigger?: number;
 }
 
 const LOBE_VERTEX_SHADER = `
@@ -44,13 +45,13 @@ const LOBE_FRAGMENT_SHADER = `
     float fresnel = pow(1.0 - abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 2.4);
     float bandWave = 0.5 + 0.45 * sin(vPolar * 14.0 - uTime * 3.0);
     vec3 finalColor = mix(uSecondaryColor, uPrimaryColor, smoothstep(0.15, 0.62, vPolar));
-    float baseFloor = mix(0.06, 0.12, uIsLight);
-    float fresnelBoost = mix(0.34, 0.44, uIsLight);
-    float waveBoost = mix(0.09, 0.15, uIsLight);
+    float baseFloor = mix(0.08, 0.16, uIsLight);
+    float fresnelBoost = mix(0.36, 0.56, uIsLight);
+    float waveBoost = mix(0.10, 0.18, uIsLight);
     float alpha = (baseFloor + fresnel * fresnelBoost + bandWave * waveBoost)
       * uOpacity
       * smoothstep(0.08, 0.35, vPolar);
-    gl_FragColor = vec4(finalColor, clamp(alpha, 0.0, 0.85));
+    gl_FragColor = vec4(finalColor, clamp(alpha, 0.0, 0.88));
   }
 `;
 
@@ -82,11 +83,22 @@ export function RadiationField({
   isTransmitting,
   isPaused,
   prefersReducedMotion,
+  pulseTrigger = 0,
 }: RadiationFieldProps) {
   const ringsRef = useRef<THREE.Group>(null);
   const lobeMatRef = useRef<THREE.ShaderMaterial>(null);
   const whipMatRef = useRef<THREE.ShaderMaterial>(null);
   const pulseRef = useRef(0);
+  const boostTimerRef = useRef(0);
+  const lastTriggerRef = useRef(pulseTrigger);
+
+  useEffect(() => {
+    if (pulseTrigger !== lastTriggerRef.current) {
+      lastTriggerRef.current = pulseTrigger;
+      pulseRef.current = 0;
+      boostTimerRef.current = 1.4;
+    }
+  }, [pulseTrigger]);
 
   const lobeUniforms = useMemo(
     () => ({
@@ -131,16 +143,21 @@ export function RadiationField({
   }, [palette.txAccent, palette.rxAccent, palette.useAdditiveBlending]);
 
   useFrame((_state, delta) => {
+    if (boostTimerRef.current > 0) {
+      boostTimerRef.current = Math.max(0, boostTimerRef.current - delta);
+    }
+    const boostFactor = boostTimerRef.current > 0 ? 1.35 : 1.0;
+
     if (lobeMatRef.current) {
-      const targetOpacity = isTransmitting ? 0.78 : 0.24;
+      const targetOpacity = (isTransmitting ? 0.78 : 0.24) * boostFactor;
       lobeMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.lerp(
         lobeMatRef.current.uniforms.uOpacity.value,
-        targetOpacity,
+        Math.min(0.95, targetOpacity),
         1 - Math.exp(-delta * 3.5),
       );
       if (!isPaused && !prefersReducedMotion) {
         lobeMatRef.current.uniforms.uTime.value +=
-          delta * (isTransmitting ? 1.15 : 0.3);
+          delta * (isTransmitting ? 1.15 : 0.3) * boostFactor;
       }
     }
 
@@ -148,19 +165,22 @@ export function RadiationField({
       whipMatRef.current.uniforms.uActive.value = isTransmitting ? 0.85 : 0.2;
     }
 
-    if (!isPaused && !prefersReducedMotion && isTransmitting) {
-      pulseRef.current = (pulseRef.current + delta * 0.42) % 1;
+    if (!isPaused && !prefersReducedMotion && (isTransmitting || boostTimerRef.current > 0)) {
+      pulseRef.current = (pulseRef.current + delta * 0.44 * boostFactor) % 1;
     }
 
     if (ringsRef.current) {
-      const peakOpacity = palette.useAdditiveBlending ? 0.5 : 0.62;
+      const peakOpacity = palette.useAdditiveBlending ? 0.54 : 0.78;
       ringsRef.current.children.forEach((child, idx) => {
         const offset = (pulseRef.current + idx / 3) % 1;
         const scale = 0.4 + offset * 2.6;
         child.scale.set(scale, scale, 1);
         const mesh = child as THREE.Mesh;
         const mat = mesh.material as THREE.MeshBasicMaterial;
-        mat.opacity = isTransmitting ? (1 - offset * offset) * peakOpacity : 0.16;
+        mat.opacity =
+          isTransmitting || boostTimerRef.current > 0
+            ? (1 - offset * offset) * peakOpacity
+            : 0.2;
       });
     }
   });
