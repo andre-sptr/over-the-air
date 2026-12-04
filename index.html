@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -11,17 +11,17 @@
       name="description"
       content="An interactive 3D and 2D editorial exploration of how a two-way handheld radio sends voice from push-to-talk key-up through FM modulation, quarter-wave radiation, Fresnel diffraction, and a hilltop cavity-duplexer repeater."
     />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#090B10" />
     <script>
       try {
         var saved = localStorage.getItem('color-scheme');
-        var theme = saved === 'dark' ? 'dark' : 'light';
+        var theme = saved === 'light' ? 'light' : 'dark';
         document.documentElement.dataset.theme = theme;
         var schemeMeta = document.querySelector('meta[name="color-scheme"]');
         var themeMeta = document.querySelector('meta[name="theme-color"]');
         if (schemeMeta) schemeMeta.content = theme;
-        if (themeMeta) themeMeta.content = theme === 'dark' ? '#0E1117' : '#FFFFFF';
+        if (themeMeta) themeMeta.content = theme === 'light' ? '#F7F8FA' : '#090B10';
       } catch (e) {}
     </script>
     <link rel="shortcut icon" href="/favicon.ico" />

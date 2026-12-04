@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
 import { THEME_STORAGE_KEY } from './lib/theme';
 
@@ -39,7 +39,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  document.documentElement.dataset.theme = 'light';
+  document.documentElement.dataset.theme = 'dark';
   document.head
     .querySelectorAll('meta[name="color-scheme"], meta[name="theme-color"]')
     .forEach((node) => node.remove());
@@ -99,24 +99,15 @@ describe('App editorial RF interactive essay', () => {
     ).toBeTruthy();
   });
 
-  it('defaults to light editorial theme and toggles cleanly to dark via header control and shortcut D', () => {
+  it('defaults to dark theme and toggles cleanly to light via header control and shortcut D', () => {
     render(<App />);
 
     const getMeta = () =>
       document.head.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
 
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(getMeta()?.content).toBe('light');
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
-
-    const toDarkBtn = screen.getByRole('button', {
-      name: 'Switch to dark theme',
-    });
-    fireEvent.click(toDarkBtn);
-
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(getMeta()?.content).toBe('dark');
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     const toLightBtn = screen.getByRole('button', {
       name: 'Switch to light theme',
@@ -125,13 +116,56 @@ describe('App editorial RF interactive essay', () => {
 
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(getMeta()?.content).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+
+    const toDarkBtn = screen.getByRole('button', {
+      name: 'Switch to dark theme',
+    });
+    fireEvent.click(toDarkBtn);
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(getMeta()?.content).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
 
     fireEvent.keyDown(window, { key: 'd' });
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(
-      screen.getByRole('button', { name: 'Switch to light theme' }),
+      screen.getByRole('button', { name: 'Switch to dark theme' }),
     ).toBeTruthy();
+  });
+
+  it('renders ChapterRail telemetry and stays synchronized when switching band or toggling transmit', () => {
+    render(<App />);
+
+    const railAside = screen.getByLabelText('RF telemetry and chapter index');
+    expect(railAside).toBeTruthy();
+    expect(
+      within(railAside).getByRole('navigation', { name: 'Monograph sections' }),
+    ).toBeTruthy();
+    expect(within(railAside).getByText('146.520 MHz')).toBeTruthy();
+    expect(within(railAside).getByText('TX ACTIVE')).toBeTruthy();
+
+    const railShfBtn = within(railAside).getByRole('button', {
+      name: 'Select 2.4 GHz SHF band',
+    });
+    fireEvent.click(railShfBtn);
+
+    expect(railShfBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(within(railAside).getByText('2.437 GHz')).toBeTruthy();
+    expect(screen.getAllByText('3.1 cm').length).toBeGreaterThanOrEqual(1);
+
+    const railPttBtn = within(railAside).getByRole('button', {
+      name: 'Toggle transmit carrier',
+    });
+    fireEvent.click(railPttBtn);
+
+    expect(railPttBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(within(railAside).getByText('TX STANDBY')).toBeTruthy();
+    expect(within(railAside).getByText('Standby')).toBeTruthy();
+    expect(within(railAside).getByText('S0')).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Key Up Radio' }).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });

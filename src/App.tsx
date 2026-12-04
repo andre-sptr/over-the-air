@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ESSAY_OPENING, STORY_CHAPTERS } from './chapters/storyChapters';
+import { ChapterRail } from './components/ChapterRail';
 import { EquationBlock } from './components/EquationBlock';
 import { EssayChapter } from './components/EssayChapter';
 import { EssayHero } from './components/EssayHero';
@@ -173,6 +174,8 @@ export function App() {
       <SiteHeader
         chapters={STORY_CHAPTERS}
         activeChapterIndex={activeChapter}
+        activeBand={activeBand}
+        isTransmitting={isTransmitting}
         resolvedTheme={resolvedTheme}
         isPaused={isScenePaused}
         audioEnabled={audioEnabled}
@@ -182,242 +185,268 @@ export function App() {
         onNavigateChapter={scrollToChapter}
       />
 
-      <main className="essay-main">
-        <EssayHero
+      <div className="monograph-shell">
+        <ChapterRail
           chapters={STORY_CHAPTERS}
-          onNavigateChapter={scrollToChapter}
+          activeChapterIndex={activeChapter}
+          activeBand={activeBand}
+          linkBudget={linkBudget}
+          txPowerWatts={txPowerWatts}
+          distanceKm={distanceKm}
+          isTransmitting={isTransmitting}
+          onNavigateSection={scrollToChapter}
+          onToggleTransmit={handleToggleTransmit}
+          onSelectBand={handleSelectBand}
         />
 
-        {/* Editorial Drop-Cap Opening */}
-        <section className="essay-intro" aria-label="Introduction">
-          <div className="essay-prose essay-opening-prose">
-            {ESSAY_OPENING.introParagraphs.map((paragraph, idx) => (
-              <p key={idx}>{paragraph}</p>
-            ))}
-          </div>
-
-          <h2 className="chapter-heading">{ESSAY_OPENING.rulerSectionTitle}</h2>
-          <div className="essay-prose">
-            {ESSAY_OPENING.rulerParagraphs.map((paragraph, idx) => (
-              <p key={idx}>{paragraph}</p>
-            ))}
-          </div>
-
-          <EquationBlock label="Speed of light c equals 299,792,458 meters per second">
-            <span className="eq-var">c</span>
-            <span className="eq-op">=</span>
-            <span className="eq-num">299,792,458 m/s</span>
-          </EquationBlock>
-
-          <SignalRulerFigure
+        <main className="essay-main">
+          <EssayHero
+            chapters={STORY_CHAPTERS}
+            activeBand={activeBand}
+            linkBudget={linkBudget}
+            txPowerWatts={txPowerWatts}
             distanceKm={distanceKm}
-            resolvedTheme={resolvedTheme}
-            prefersReducedMotion={prefersReducedMotion}
-            onPulseCue={handleCue}
+            isTransmitting={isTransmitting}
+            onNavigateChapter={scrollToChapter}
           />
 
-          <p className="essay-bridge">{ESSAY_OPENING.rulerBridge}</p>
-        </section>
+          {/* Opening Introduction */}
+          <section
+            id="intro-signal"
+            className="essay-intro"
+            aria-label="Introduction"
+          >
+            <div className="essay-prose essay-opening-prose">
+              {ESSAY_OPENING.introParagraphs.map((paragraph, idx) => (
+                <p key={idx}>{paragraph}</p>
+              ))}
+            </div>
 
-        {/* Chapter 01: Push-to-Talk Activation */}
-        <EssayChapter
-          chapter={chKeyUp}
-          figure={
-            <HandheldFigure
-              resolvedTheme={resolvedTheme}
-              activeBand={activeBand}
-              linkBudget={linkBudget}
-              txPowerWatts={txPowerWatts}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              prefersReducedMotion={prefersReducedMotion}
-              onToggleTransmit={handleToggleTransmit}
-              onSelectBand={handleSelectBand}
-              onReset={handleResetAll}
-            />
-          }
-        />
+            <h2 className="chapter-heading">{ESSAY_OPENING.rulerSectionTitle}</h2>
+            <div className="essay-prose">
+              {ESSAY_OPENING.rulerParagraphs.map((paragraph, idx) => (
+                <p key={idx}>{paragraph}</p>
+              ))}
+            </div>
 
-        {/* Chapter 02: Baseband onto FM Carrier */}
-        <EssayChapter
-          chapter={chModulation}
-          figure={
-            <ModulationScopeFigure
-              activeBand={activeBand}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              resolvedTheme={resolvedTheme}
-              prefersReducedMotion={prefersReducedMotion}
-              onToggleTransmit={handleToggleTransmit}
-              onSelectBand={handleSelectBand}
-            />
-          }
-        />
-
-        {/* Chapter 03: Quarter-Wave Antenna Coupling */}
-        <EssayChapter
-          chapter={chRadiation}
-          equation={
-            <EquationBlock label="Quarter-wave antenna length equals speed of light divided by four times frequency">
-              <span className="eq-frac">
-                <span className="eq-num-top">
-                  <span className="eq-var">λ</span>
-                </span>
-                <span className="eq-den">4</span>
-              </span>
+            <EquationBlock label="Speed of light c equals 299,792,458 meters per second">
+              <span className="eq-var">c</span>
               <span className="eq-op">=</span>
-              <span className="eq-frac">
-                <span className="eq-num-top">
-                  <span className="eq-var">c</span>
-                </span>
-                <span className="eq-den">
-                  4 <span className="eq-var">f</span>
-                </span>
-              </span>
+              <span className="eq-num">299,792,458 m/s</span>
             </EquationBlock>
-          }
-          figure={
-            <RadiationFigure
-              resolvedTheme={resolvedTheme}
-              activeBand={activeBand}
-              linkBudget={linkBudget}
-              txPowerWatts={txPowerWatts}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              prefersReducedMotion={prefersReducedMotion}
-              onSelectBand={handleSelectBand}
-              onToggleTransmit={handleToggleTransmit}
-              onReset={handleResetAll}
-              onPulseCue={handleCue}
-            />
-          }
-        />
 
-        {/* Chapter 04: First Fresnel Zone & Terrain Diffraction */}
-        <EssayChapter
-          chapter={chPropagation}
-          equation={
-            <EquationBlock label="First Fresnel zone radius r1 in meters equals 17.32 times square root of d1 times d2 over frequency in GHz times d1 plus d2">
-              <span className="eq-var">r</span>
-              <sub className="eq-sub">1</sub>
-              <span className="eq-op">=</span>
-              <span className="eq-num">17.32</span>
-              <span className="eq-sqrt">
-                <svg
-                  className="eq-rad-svg"
-                  viewBox="0 0 18 44"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M1 25 L5.5 25 L10 41 L17 1.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="eq-sqrt-body">
-                  <span className="eq-frac">
-                    <span className="eq-num-top">
-                      <span className="eq-var">d</span>
-                      <sub className="eq-sub">1</sub> ·{' '}
-                      <span className="eq-var">d</span>
-                      <sub className="eq-sub">2</sub>
-                    </span>
-                    <span className="eq-den">
-                      <span className="eq-var">f</span>
-                      <sub className="eq-sub">GHz</sub> · (
-                      <span className="eq-var">d</span>
-                      <sub className="eq-sub">1</sub> +{' '}
-                      <span className="eq-var">d</span>
-                      <sub className="eq-sub">2</sub>)
+            <div className="chapter-figure-slot">
+              <SignalRulerFigure
+                distanceKm={distanceKm}
+                resolvedTheme={resolvedTheme}
+                prefersReducedMotion={prefersReducedMotion}
+                onPulseCue={handleCue}
+              />
+            </div>
+
+            <p className="essay-bridge">{ESSAY_OPENING.rulerBridge}</p>
+          </section>
+
+          {/* Chapter 01: Push-to-Talk Activation */}
+          <EssayChapter
+            chapter={chKeyUp}
+            figure={
+              <HandheldFigure
+                resolvedTheme={resolvedTheme}
+                activeBand={activeBand}
+                linkBudget={linkBudget}
+                txPowerWatts={txPowerWatts}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                prefersReducedMotion={prefersReducedMotion}
+                onToggleTransmit={handleToggleTransmit}
+                onSelectBand={handleSelectBand}
+                onReset={handleResetAll}
+              />
+            }
+          />
+
+          {/* Chapter 02: Baseband onto FM Carrier */}
+          <EssayChapter
+            chapter={chModulation}
+            figure={
+              <ModulationScopeFigure
+                activeBand={activeBand}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                resolvedTheme={resolvedTheme}
+                prefersReducedMotion={prefersReducedMotion}
+                onToggleTransmit={handleToggleTransmit}
+                onSelectBand={handleSelectBand}
+              />
+            }
+          />
+
+          {/* Chapter 03: Quarter-Wave Antenna Coupling */}
+          <EssayChapter
+            chapter={chRadiation}
+            equation={
+              <EquationBlock label="Quarter-wave antenna length equals speed of light divided by four times frequency">
+                <span className="eq-frac">
+                  <span className="eq-num-top">
+                    <span className="eq-var">λ</span>
+                  </span>
+                  <span className="eq-den">4</span>
+                </span>
+                <span className="eq-op">=</span>
+                <span className="eq-frac">
+                  <span className="eq-num-top">
+                    <span className="eq-var">c</span>
+                  </span>
+                  <span className="eq-den">
+                    4 <span className="eq-var">f</span>
+                  </span>
+                </span>
+              </EquationBlock>
+            }
+            figure={
+              <RadiationFigure
+                resolvedTheme={resolvedTheme}
+                activeBand={activeBand}
+                linkBudget={linkBudget}
+                txPowerWatts={txPowerWatts}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                prefersReducedMotion={prefersReducedMotion}
+                onSelectBand={handleSelectBand}
+                onToggleTransmit={handleToggleTransmit}
+                onReset={handleResetAll}
+                onPulseCue={handleCue}
+              />
+            }
+          />
+
+          {/* Chapter 04: First Fresnel Zone & Terrain Diffraction */}
+          <EssayChapter
+            chapter={chPropagation}
+            equation={
+              <EquationBlock label="First Fresnel zone radius r1 in meters equals 17.32 times square root of d1 times d2 over frequency in GHz times d1 plus d2">
+                <span className="eq-var">r</span>
+                <sub className="eq-sub">1</sub>
+                <span className="eq-op">=</span>
+                <span className="eq-num">17.32</span>
+                <span className="eq-sqrt">
+                  <svg
+                    className="eq-rad-svg"
+                    viewBox="0 0 18 44"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M1 25 L5.5 25 L10 41 L17 1.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="eq-sqrt-body">
+                    <span className="eq-frac">
+                      <span className="eq-num-top">
+                        <span className="eq-var">d</span>
+                        <sub className="eq-sub">1</sub> ·{' '}
+                        <span className="eq-var">d</span>
+                        <sub className="eq-sub">2</sub>
+                      </span>
+                      <span className="eq-den">
+                        <span className="eq-var">f</span>
+                        <sub className="eq-sub">GHz</sub> · (
+                        <span className="eq-var">d</span>
+                        <sub className="eq-sub">1</sub> +{' '}
+                        <span className="eq-var">d</span>
+                        <sub className="eq-sub">2</sub>)
+                      </span>
                     </span>
                   </span>
                 </span>
-              </span>
-            </EquationBlock>
-          }
-          figure={
-            <FresnelTerrainFigure
-              resolvedTheme={resolvedTheme}
-              activeBand={activeBand}
-              linkBudget={linkBudget}
-              distanceKm={distanceKm}
-              ridgeOffsetMeters={ridgeOffsetMeters}
-              txPowerWatts={txPowerWatts}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              prefersReducedMotion={prefersReducedMotion}
-              onChangeDistance={setDistanceKm}
-              onChangeRidgeOffset={setRidgeOffsetMeters}
-              onResetLab={handleResetLab}
-            />
-          }
-        />
+              </EquationBlock>
+            }
+            figure={
+              <FresnelTerrainFigure
+                resolvedTheme={resolvedTheme}
+                activeBand={activeBand}
+                linkBudget={linkBudget}
+                distanceKm={distanceKm}
+                ridgeOffsetMeters={ridgeOffsetMeters}
+                txPowerWatts={txPowerWatts}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                prefersReducedMotion={prefersReducedMotion}
+                onChangeDistance={setDistanceKm}
+                onChangeRidgeOffset={setRidgeOffsetMeters}
+                onResetLab={handleResetLab}
+              />
+            }
+          />
 
-        {/* Chapter 05: The Hilltop Repeater & Cavity Duplexer */}
-        <EssayChapter
-          chapter={chRepeater}
-          figure={
-            <RepeaterStationFigure
-              resolvedTheme={resolvedTheme}
-              activeBand={activeBand}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              prefersReducedMotion={prefersReducedMotion}
-              onPingCue={handleCue}
-            />
-          }
-        />
+          {/* Chapter 05: The Hilltop Repeater & Cavity Duplexer */}
+          <EssayChapter
+            chapter={chRepeater}
+            figure={
+              <RepeaterStationFigure
+                resolvedTheme={resolvedTheme}
+                activeBand={activeBand}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                prefersReducedMotion={prefersReducedMotion}
+                onPingCue={handleCue}
+              />
+            }
+          />
 
-        {/* Chapter 06: Direct Simplex vs. Repeater Reception */}
-        <EssayChapter
-          chapter={chReception}
-          equation={
-            <EquationBlock label="Received power equals transmit power plus antenna gains minus free-space and diffraction path loss">
-              <span className="eq-var">P</span>
-              <sub className="eq-sub">RX</sub>
-              <span className="eq-op">=</span>
-              <span className="eq-var">P</span>
-              <sub className="eq-sub">TX</sub>
-              <span className="eq-op">+</span>
-              <span className="eq-var">G</span>
-              <sub className="eq-sub">ant</sub>
-              <span className="eq-op">−</span>
-              <span className="eq-num">FSPL</span>
-              <span className="eq-op">−</span>
-              <span className="eq-var">L</span>
-              <sub className="eq-sub">diff</sub>
-            </EquationBlock>
-          }
-          figure={
-            <EndToEndLinkFigure
-              resolvedTheme={resolvedTheme}
-              activeBand={activeBand}
-              repeaterBudget={linkBudget}
-              distanceKm={distanceKm}
-              ridgeOffsetMeters={ridgeOffsetMeters}
-              txPowerWatts={txPowerWatts}
-              isTransmitting={isTransmitting}
-              isPaused={isScenePaused}
-              prefersReducedMotion={prefersReducedMotion}
-              onSelectBand={handleSelectBand}
-              onSelectTxPower={handleSelectTxPower}
-              onToggleTransmit={handleToggleTransmit}
-              onResetLab={handleResetLab}
-            />
-          }
-        />
+          {/* Chapter 06: Direct Simplex vs. Repeater Reception */}
+          <EssayChapter
+            chapter={chReception}
+            equation={
+              <EquationBlock label="Received power equals transmit power plus antenna gains minus free-space and diffraction path loss">
+                <span className="eq-var">P</span>
+                <sub className="eq-sub">RX</sub>
+                <span className="eq-op">=</span>
+                <span className="eq-var">P</span>
+                <sub className="eq-sub">TX</sub>
+                <span className="eq-op">+</span>
+                <span className="eq-var">G</span>
+                <sub className="eq-sub">ant</sub>
+                <span className="eq-op">−</span>
+                <span className="eq-num">FSPL</span>
+                <span className="eq-op">−</span>
+                <span className="eq-var">L</span>
+                <sub className="eq-sub">diff</sub>
+              </EquationBlock>
+            }
+            figure={
+              <EndToEndLinkFigure
+                resolvedTheme={resolvedTheme}
+                activeBand={activeBand}
+                repeaterBudget={linkBudget}
+                distanceKm={distanceKm}
+                ridgeOffsetMeters={ridgeOffsetMeters}
+                txPowerWatts={txPowerWatts}
+                isTransmitting={isTransmitting}
+                isPaused={isScenePaused}
+                prefersReducedMotion={prefersReducedMotion}
+                onSelectBand={handleSelectBand}
+                onSelectTxPower={handleSelectTxPower}
+                onToggleTransmit={handleToggleTransmit}
+                onResetLab={handleResetLab}
+              />
+            }
+          />
 
-        <ExploreMoreSection onNavigateChapter={scrollToChapter} />
-      </main>
+          <ExploreMoreSection onNavigateChapter={scrollToChapter} />
+        </main>
+      </div>
 
       <footer className="site-footer">
         <div className="site-footer-inner">
           <p className="footer-note">
-            Over the Air: interactive 3D RF walkthrough built by{' '}
+            Over the Air: interactive 3D RF monograph by{' '}
             <a
               href="https://andresptr.site/"
               target="_blank"
@@ -425,7 +454,7 @@ export function App() {
             >
               Andre Saputra
             </a>
-            . Design reference from{' '}
+            . Editorial reference from{' '}
             <a
               href="https://perthirtysix.com/how-the-heck-does-gps-work"
               target="_blank"

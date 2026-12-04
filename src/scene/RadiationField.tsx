@@ -105,7 +105,7 @@ export function RadiationField({
       uTime: { value: 0 },
       uOpacity: { value: 0.72 },
       uIsLight: { value: 0 },
-      uPrimaryColor: { value: new THREE.Color('#60A5FA') },
+      uPrimaryColor: { value: new THREE.Color('#38BDF8') },
       uSecondaryColor: { value: new THREE.Color('#2DD4BF') },
     }),
     [],
@@ -114,7 +114,7 @@ export function RadiationField({
   const whipUniforms = useMemo(
     () => ({
       uActive: { value: 0.85 },
-      uPrimaryColor: { value: new THREE.Color('#60A5FA') },
+      uPrimaryColor: { value: new THREE.Color('#38BDF8') },
       uSecondaryColor: { value: new THREE.Color('#2DD4BF') },
     }),
     [],

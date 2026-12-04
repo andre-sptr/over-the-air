@@ -209,22 +209,22 @@ export function TerrainFresnelModel({
   const terrainUniforms = useMemo(
     () => ({
       uRidgeLift: { value: getDynamicRidgeDelta(-45) },
-      uValleyColor: { value: new THREE.Color('#E8ECEF') },
-      uRidgeColor: { value: new THREE.Color('#CBD5E1') },
-      uSlopeColor: { value: new THREE.Color('#DBEAFE') },
-      uContourColor: { value: new THREE.Color('#64748B') },
-      uSpurContourColor: { value: new THREE.Color('#1D4ED8') },
-      uContourStrength: { value: 0.48 },
-      uHillshadeStrength: { value: 0.25 },
+      uValleyColor: { value: new THREE.Color('#111824') },
+      uRidgeColor: { value: new THREE.Color('#1E2B3E') },
+      uSlopeColor: { value: new THREE.Color('#19324A') },
+      uContourColor: { value: new THREE.Color('#4A6382') },
+      uSpurContourColor: { value: new THREE.Color('#38BDF8') },
+      uContourStrength: { value: 0.58 },
+      uHillshadeStrength: { value: 0.32 },
     }),
     [],
   );
 
   const fresnelUniforms = useMemo(
     () => ({
-      uColor: { value: new THREE.Color('#047857') },
+      uColor: { value: new THREE.Color('#2DD4BF') },
       uOpacity: { value: 0.8 },
-      uIsLight: { value: 1 },
+      uIsLight: { value: 0 },
     }),
     [],
   );

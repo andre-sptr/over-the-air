@@ -114,14 +114,14 @@ export function HandheldTransceiver({
 
     const wash = ctx.createLinearGradient(0, 0, 0, 320);
     if (isTxActive) {
-      wash.addColorStop(0, 'rgba(96, 165, 250, 0.22)');
-      wash.addColorStop(1, 'rgba(96, 165, 250, 0.04)');
+      wash.addColorStop(0, 'rgba(56, 189, 248, 0.26)');
+      wash.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
     } else if (isReceiving) {
-      wash.addColorStop(0, 'rgba(45, 212, 191, 0.22)');
+      wash.addColorStop(0, 'rgba(45, 212, 191, 0.26)');
       wash.addColorStop(1, 'rgba(45, 212, 191, 0.04)');
     } else {
       wash.addColorStop(0, 'rgba(100, 116, 139, 0.14)');
-      wash.addColorStop(1, 'rgba(15, 23, 42, 0.04)');
+      wash.addColorStop(1, 'rgba(7, 11, 18, 0.04)');
     }
     ctx.fillStyle = wash;
     ctx.fillRect(8, 8, 496, 304);

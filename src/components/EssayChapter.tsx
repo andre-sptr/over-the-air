@@ -22,6 +22,13 @@ export function EssayChapter({
       className="essay-chapter"
       aria-labelledby={headingId}
     >
+      <div className="chapter-header-bar">
+        <span className="chapter-kicker mono-num">
+          CHAPTER {chapter.indexLabel} // {chapter.navLabel.toUpperCase()}
+        </span>
+        <span className="chapter-header-rule" aria-hidden="true" />
+      </div>
+
       <h2 id={headingId} className="chapter-heading">
         {chapter.title}
       </h2>

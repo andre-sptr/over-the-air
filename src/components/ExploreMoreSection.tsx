@@ -1,4 +1,5 @@
 import { DisclosureBox } from './DisclosureBox';
+import { ArrowUpRightIcon } from './Icons';
 
 interface ExploreMoreSectionProps {
   onNavigateChapter: (chapterId: string) => void;
@@ -58,8 +59,8 @@ export function ExploreMoreSection({
             monitoring.
           </li>
           <li>
-            Light-first editorial typography with optional Dark mode (
-            <kbd className="kbd-key">D</kbd>), keyboard navigation (
+            Dark-first Precision RF Lab theme with optional Daylight Blueprint
+            Light mode (<kbd className="kbd-key">D</kbd>), keyboard navigation (
             <kbd className="kbd-key">1</kbd> to{' '}
             <kbd className="kbd-key">6</kbd>,{' '}
             <kbd className="kbd-key">T</kbd>,{' '}
@@ -82,7 +83,12 @@ export function ExploreMoreSection({
           rel="noopener noreferrer"
           className="explore-card"
         >
-          <span className="explore-card-tag mono-num">TERRAIN &amp; LINKS</span>
+          <div className="explore-card-top">
+            <span className="explore-card-tag mono-num">
+              TERRAIN &amp; LINKS
+            </span>
+            <ArrowUpRightIcon className="explore-card-arrow" />
+          </div>
           <h3>LinkSight RF Planner</h3>
           <p>
             Calculate real-world line-of-sight profiles, SRTM terrain
@@ -96,7 +102,10 @@ export function ExploreMoreSection({
           rel="noopener noreferrer"
           className="explore-card"
         >
-          <span className="explore-card-tag mono-num">3D RADIATION LAB</span>
+          <div className="explore-card-top">
+            <span className="explore-card-tag mono-num">3D RADIATION LAB</span>
+            <ArrowUpRightIcon className="explore-card-arrow" />
+          </div>
           <h3>AntennaLab 3D</h3>
           <p>
             Explore interactive 3D far-field radiation patterns, dipole

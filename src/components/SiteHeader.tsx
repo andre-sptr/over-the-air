@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StoryChapter } from '../chapters/storyChapters';
+import { formatFrequencyMHz, type RfBandConfig } from '../lib/rfPhysics';
 import type { ResolvedTheme } from '../lib/theme';
 import {
   ChaptersIcon,
@@ -7,6 +8,7 @@ import {
   MoonIcon,
   PauseIcon,
   PlayIcon,
+  SignalMarkIcon,
   SunIcon,
   VolumeOffIcon,
   VolumeOnIcon,
@@ -15,6 +17,8 @@ import {
 interface SiteHeaderProps {
   chapters: readonly StoryChapter[];
   activeChapterIndex: number;
+  activeBand: RfBandConfig;
+  isTransmitting: boolean;
   resolvedTheme: ResolvedTheme;
   isPaused: boolean;
   audioEnabled: boolean;
@@ -27,6 +31,8 @@ interface SiteHeaderProps {
 export function SiteHeader({
   chapters,
   activeChapterIndex,
+  activeBand,
+  isTransmitting,
   resolvedTheme,
   isPaused,
   audioEnabled,
@@ -69,21 +75,36 @@ export function SiteHeader({
 
   const themeActionLabel =
     resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  const freqText = formatFrequencyMHz(activeBand.frequencyMHz);
 
   return (
     <>
       <header className="site-header">
         <div className="site-header-inner">
-          <a
-            href="#story-start"
-            className="wordmark"
-            onClick={(event) => {
-              event.preventDefault();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            Over the Air
-          </a>
+          <div className="header-brand-group">
+            <a
+              href="#story-start"
+              className="wordmark"
+              onClick={(event) => {
+                event.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              <SignalMarkIcon className="wordmark-icon" width={18} height={18} />
+              <span>Over the Air</span>
+            </a>
+
+            <span
+              className="header-signal-pill mono-num"
+              data-tx={isTransmitting}
+              aria-label={`Active frequency ${freqText}, ${isTransmitting ? 'transmitting' : 'standby'}`}
+            >
+              <span className="header-signal-dot" aria-hidden="true" />
+              <span>
+                {isTransmitting ? 'TX' : 'STBY'} · {freqText}
+              </span>
+            </span>
+          </div>
 
           <nav className="desktop-chapter-nav" aria-label="Chapters">
             <ul className="desktop-chapter-list">
@@ -188,6 +209,23 @@ export function SiteHeader({
 
           <nav aria-label="Mobile chapters">
             <ul className="dialog-chapter-list">
+              <li>
+                <a
+                  href="#intro-signal"
+                  className="dialog-chapter-link"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    closeDrawer();
+                    onNavigateChapter('intro-signal');
+                  }}
+                >
+                  <span className="mono-num">00</span>
+                  <span className="dialog-chapter-text">
+                    <strong>The speed of a call</strong>
+                    <small>Light-speed RF pulse across a 10 km valley</small>
+                  </span>
+                </a>
+              </li>
               {chapters.map((chapter, index) => {
                 const isActive = index === activeChapterIndex;
                 return (

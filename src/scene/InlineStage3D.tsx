@@ -296,7 +296,7 @@ export function InlineStage3D({
               >
                 <Lightformer
                   form="rect"
-                  intensity={resolvedTheme === 'light' ? 2.1 : 1.35}
+                  intensity={resolvedTheme === 'light' ? 2.1 : 1.45}
                   color="#ffffff"
                   position={[0, 10, 4]}
                   rotation={[Math.PI / 2, 0, 0]}
@@ -304,16 +304,16 @@ export function InlineStage3D({
                 />
                 <Lightformer
                   form="rect"
-                  intensity={resolvedTheme === 'light' ? 1.5 : 1.1}
-                  color="#eff6ff"
+                  intensity={resolvedTheme === 'light' ? 1.45 : 1.15}
+                  color="#e0f2fe"
                   position={[-10, 5, 6]}
                   rotation={[0, Math.PI / 3, 0]}
                   scale={[8, 5, 1]}
                 />
                 <Lightformer
                   form="rect"
-                  intensity={resolvedTheme === 'light' ? 1.2 : 0.95}
-                  color="#d1fae5"
+                  intensity={resolvedTheme === 'light' ? 1.2 : 1.0}
+                  color="#ccfbf1"
                   position={[10, 4, -5]}
                   rotation={[0, -Math.PI * 0.7, 0]}
                   scale={[8, 4, 1]}

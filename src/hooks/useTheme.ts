@@ -61,15 +61,15 @@ function syncDocumentMeta(resolvedTheme: ResolvedTheme): void {
 }
 
 /**
- * Light-first editorial theme hook. Defaults cleanly to Light paper unless
- * the visitor explicitly switches to Dark mode via toggle or shortcut D.
+ * Dark-first Precision RF Lab theme hook. Defaults to Dark mode unless
+ * the visitor explicitly switches to Light mode via toggle or shortcut D.
  */
 export function useTheme() {
   const [override, setOverride] = useState<ThemeOverride>(() =>
     readStoredOverride(),
   );
 
-  const resolvedTheme: ResolvedTheme = override === 'dark' ? 'dark' : 'light';
+  const resolvedTheme: ResolvedTheme = override === 'light' ? 'light' : 'dark';
 
   useEffect(() => {
     syncDocumentMeta(resolvedTheme);
@@ -93,7 +93,7 @@ export function useTheme() {
 
   const toggleTheme = useCallback(() => {
     const next: ResolvedTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
-    if (next === 'light') {
+    if (next === 'dark') {
       try {
         window.localStorage.removeItem(THEME_STORAGE_KEY);
       } catch {
@@ -104,11 +104,11 @@ export function useTheme() {
     }
 
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
     } catch {
       // Storage disabled; still apply session state
     }
-    setOverride('dark');
+    setOverride('light');
   }, [resolvedTheme]);
 
   return {
